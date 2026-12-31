@@ -27,10 +27,12 @@ sudo python3 t7.py status --execute
 sudo python3 t7.py unlock --execute
 ```
 
-`list` reads host information only. Other commands are dry-runs unless `--execute` is
-present. Use `--serial YOUR_SERIAL` when more than one candidate is found. `--json`
-prints JSON to the terminal; `--save-results` saves a detailed result. See
-[CLI examples](docs/CLI-USAGE.md).
+`list`, `info`, `logs` and `diagnostics doctor` read host information only.
+Other device commands preview their plan until you pass `--execute`. With several
+SSDs, choose one interactively or specify `-s YOUR_SERIAL`. Use `-d 1` for the
+first numbered device from a recent list. Run `python3 t7.py --help` or see the
+[CLI examples](docs/CLI-USAGE.md) for SMART (optional smartmontools), password
+management, logs and JSON output.
 
 To run the GUI from source as a **normal desktop user**:
 

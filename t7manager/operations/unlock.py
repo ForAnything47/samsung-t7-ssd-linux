@@ -185,6 +185,7 @@ def execute_unlock(info, serial, action, out, state, host=None):
             transfer("relink", protocol.RELINK_CDB)
             report["relink_transport_success"] = True
             checkpoint()
+        report["error_stage"] = "wait-for-reenumeration"
         new, newseq = host.wait(current_identity, initial_generation, serial)
         if (
             serial not in new["serials"]

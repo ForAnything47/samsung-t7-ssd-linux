@@ -10,14 +10,16 @@ import subprocess
 from t7manager import errors
 
 
-# Gather all active-use indicators, not just the visible mount point.
-# A zero inflight count is a snapshot; callers repeat the check before each I/O.
-def usage_snapshot(device, sysroot=Path("/sys/class/block"), procroot=Path("/proc")):
+def _disk_nodes(device, sysroot):
     root = sysroot / Path(device).name
     if (root / "partition").exists():
         raise errors.Stop("whole_disk_required")
     nodes = [root] + [p for p in root.iterdir() if (p / "partition").exists()]
     numbers = {(p / "dev").read_text().strip(): p for p in nodes}
+    return numbers
+
+
+def _mounts(numbers, procroot):
     mounts = []
     for line in (procroot / "self/mountinfo").read_text().splitlines():
         fields = line.split()
@@ -34,6 +36,20 @@ def usage_snapshot(device, sysroot=Path("/sys/class/block"), procroot=Path("/pro
                     "size_bytes": int((node / "size").read_text()) * 512,
                 }
             )
+    return mounts
+
+
+def mounted_volumes(device, sysroot=Path("/sys/class/block"), procroot=Path("/proc")):
+    """Inventory only. An unprivileged reader may not be able to stat swapfiles."""
+    return _mounts(_disk_nodes(device, sysroot), procroot)
+
+
+# Gather all active-use indicators, not just the visible mount point.
+# A zero inflight count is a snapshot; callers repeat the check before each I/O.
+def usage_snapshot(device, sysroot=Path("/sys/class/block"), procroot=Path("/proc")):
+    numbers = _disk_nodes(device, sysroot)
+    nodes = numbers.values()
+    mounts = _mounts(numbers, procroot)
     holders = [p.name for n in nodes for p in (n / "holders").iterdir()]
     inflight = sum(
         (sum((int(v) for v in (n / "inflight").read_text().split())) for n in nodes)

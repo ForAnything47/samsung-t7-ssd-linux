@@ -1,15 +1,15 @@
 """CLI argument parsing and dispatch to common operation implementations."""
 
-import argparse
 from datetime import datetime, timezone
 import os
 import resource
 import shutil
 import sys
+import json
 import uuid
 
 from t7manager import device as device_api, errors, paths, records, safety, transport
-from t7manager.cli import i18n, output
+from t7manager.cli import commands, i18n, output, parser, selection
 from t7manager.operations import password as password_ops, probe as probe_ops, security as security_ops, unlock as unlock_ops
 
 
@@ -24,78 +24,58 @@ ACTION_PLANS = {
 }
 
 
-def list_cli(argv):
-    """Host-only list with explicit options; never silently drop arguments."""
-    class Parser(argparse.ArgumentParser):
-        def error(self, message):
-            raise errors.Stop("invalid_arguments")
-    parser = Parser(description=i18n.tr("T7 계열 후보를 호스트에서 조회합니다. 장치 명령은 전송하지 않습니다."))
-    parser.add_argument("--lang", choices=("en", "ko"), help=i18n.tr("언어 선택 (기본: 시스템 로캘)"))
-    parser.add_argument("--serial", help=i18n.tr("일련번호로 목록 필터"))
-    parser.add_argument("--json", action="store_true", help=i18n.tr("요약 대신 JSON 하나 출력"))
-    report = {"action": "list", "complete": False, "commands": [], "dry_run": False,
+EXTRA_PLANS = {
+    "smart": "SMART 상태와 사용량 조회 (마운트 가능)",
+    "protection": "잠금 및 비밀번호 보호 상태 검증",
+    "password": "보호 상태 확인 후 해당 작업을 대화형으로 선택",
+}
+
+
+def finish(report, args):
+    failed = (report.get("error") or report.get("result_save_error") or
+              (not report.get("dry_run") and not report["complete"]))
+    if not args.quiet or failed:
+        output.display_diagnostic(report, args.json, verbose=args.verbose or args.all)
+    return int(bool(failed))
+
+
+def list_cli(args):
+    return host_cli("list", args)
+
+
+def host_cli(action, args):
+    report = {"action": action, "complete": False, "commands": [], "dry_run": False,
               "save_results": False, "result_path": None, "device_commands_sent": False}
-    as_json = "--json" in argv
     try:
-        args = parser.parse_args(argv)
-        candidates = device_api.list_devices(family=True)
-        report["candidates"] = [info for info in candidates if args.serial in info["serials"]] if args.serial else candidates
-        report["complete"] = True
+        commands.inspect(action, args, report)
     except errors.Stop as exc:
-        report.update(error=str(exc), error_stage="옵션 해석")
+        report.update(error=str(exc), error_stage="장치 선택")
     except KeyboardInterrupt:
         report.update(error="interrupted", error_stage="장치 선택")
     except Exception:
         report.update(error="local_error", error_stage="장치 선택")
     report["diagnostic"] = output.diagnostic_summary(report)
-    report = i18n.localized_report(report)
-    output.display_diagnostic(report, as_json)
-    return 0 if report["complete"] else 1
+    return finish(i18n.localized_report(report), args)
 
 
-# Dry-run performs host checks only. It neither proves device security state
-# nor changes the device. Device commands create a mandatory operation log.
 def diagnostic_cli(action, argv, *, host_adapter=None):
-    class Parser(argparse.ArgumentParser):
-        def error(self, message):
-            raise errors.Stop("invalid_arguments")
-
-    parser = Parser(
-        description=i18n.tr("기본 출력은 요약입니다. --json: JSON 출력, --execute: 선택한 장치 작업 실행.")
-    )
-    parser.add_argument("--lang", choices=("en", "ko"), help=i18n.tr("언어 선택 (기본: 시스템 로캘)"))
-    parser.add_argument("--allow-unverified-model", action="store_true",
-                        help=i18n.tr("T7/T7 Touch 미검증 작업 허용; 후보가 한 대면 자동 선택. 안전 검사는 유지됩니다."))
-    parser.add_argument("--serial", help=i18n.tr("일련번호로 대상 장치 선택"))
-    parser.add_argument("--execute", action="store_true", help=i18n.tr("실제 장치 작업 실행; 생략하면 dry-run"))
-    parser.add_argument("--json", action="store_true", help=i18n.tr("요약 대신 stdout에 JSON 하나 출력"))
-    parser.add_argument(
-        "--save-results",
-        action="store_true",
-        help=i18n.tr("상세 결과 JSON 저장; 필수 작업 로그는 이 옵션과 별개"),
-    )
-    result = {"action": action, "complete": False, "commands": [], "dry_run": "--execute" not in argv, "save_results": "--save-results" in argv, "result_path": None}
-    stage = "옵션 해석"
+    """Keep the GUI worker's action + argv interface separate from CLI menus."""
+    if isinstance(argv, (list, tuple)):
+        try:
+            name = ["status", "--protection"] if action == "protection" else [action]
+            parsed, args = parser.parse([*name, *argv])
+            if parsed != action or args.help:
+                raise errors.Stop("invalid_arguments")
+        except errors.Stop as exc:
+            return parse_error(exc, argv)
+    else:
+        args = argv
+    result = {"action": action, "complete": False, "commands": [], "dry_run": not args.execute,
+              "save_results": args.save_results, "result_path": None}
+    stage = "장치 선택"
     out = None
-    as_json = "--json" in argv
     try:
-        args = parser.parse_args(argv)
-        as_json = args.json
-        result["dry_run"] = not args.execute
-        result["save_results"] = args.save_results
-        stage = "장치 선택"
-        candidates = device_api.list_devices(family=action == "probe" or args.allow_unverified_model)
-        selected = (
-            [i for i in candidates if args.serial in i["serials"]]
-            if args.serial
-            else candidates
-        )
-        if len(selected) != 1:
-            result["candidates"] = candidates
-            raise errors.Stop(
-                "matching_T7_not_found" if not selected else "specify_serial_from_list"
-            )
-        info = selected[0]
+        info, stamp = selection.select(args, result)
         result["identity"] = info
         if not (device_api.is_supported_model(info["model"]) or
                 ((action == "probe" or args.allow_unverified_model) and device_api.is_t7_family(info["model"]))):
@@ -108,8 +88,19 @@ def diagnostic_cli(action, argv, *, host_adapter=None):
         if host_adapter is not None:
             host = host_adapter(host)
         host_options = {"host": host} if args.allow_unverified_model or host_adapter is not None else {}
-        if not info["serials"]:
-            raise errors.Stop("device_serial_unavailable")
+        if action == "smart":
+            if args.execute:
+                stage = "실행 환경 검사"
+                if os.geteuid() != 0:
+                    raise errors.Stop("execute_requires_sudo")
+                stage = "장치 조회"
+                result.update(commands.smart(info, args, stamp))
+                if result.get("error"):
+                    result["error_stage"] = stage
+            else:
+                result.update(planned_queries=["SMART"], plan=EXTRA_PLANS[action], device_commands_sent=False)
+            result["diagnostic"] = output.diagnostic_summary(result)
+            return finish(i18n.localized_report(result), args)
         state = records.state_for_identity(info)
         runroot = paths.data_root() / ("compatibility-runs" if action == "probe" else "runs")
         stage = "로그 저장 위치 검사"
@@ -132,10 +123,13 @@ def diagnostic_cli(action, argv, *, host_adapter=None):
                 raise errors.Stop("execute_requires_sudo")
             if not shutil.which("sg_raw"):
                 raise errors.Stop("sg_raw_required")
+            if action == "password":
+                commands.require_terminal()
             os.umask(0o077)
             resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
             stage = "동시 실행 검사"
             with records.run_lock(state):
+                selection.recheck(stamp)
                 if args.save_results:
                     records.ensure_result_root(runroot)
                 out = (
@@ -149,6 +143,27 @@ def diagnostic_cli(action, argv, *, host_adapter=None):
                     else None
                 )
                 stage = "장치 조회"
+                if host_adapter is None and action in ("password", "remove-password"):
+                    # Until dispatch, cancellation cannot have changed protection.
+                    result["changes_may_have_occurred"] = False
+                    stamp = stamp or selection.signature(device_api.list_devices(family=True))
+                if action == "password":
+                    # Query once, then keep the same operation lock and pin the
+                    # connection throughout the choice. Never infer from 'locked'.
+                    check = security_ops.execute_security_setup(
+                        "protection", info, args.serial or info["serials"][0], None, state, **host_options)
+                    result["protection_log_path"] = check.get("log_path")
+                    selection.recheck(stamp)
+                    choice = commands.password_menu(check, info)
+                    if not choice:
+                        result.update(check)
+                        result["diagnostic"] = output.diagnostic_summary(result)
+                        return finish(i18n.localized_report(result), args)
+                    action = result["action"] = choice
+                if action == "remove-password" and host_adapter is None:
+                    commands.confirm_removal(info)
+                selection.recheck(stamp)
+                result.pop("changes_may_have_occurred", None)
                 if action == "probe":
                     collected = probe_ops.collect(info, out, state=state)
                 elif action == "probe-default-credential":
@@ -167,10 +182,12 @@ def diagnostic_cli(action, argv, *, host_adapter=None):
                         state,
                         **host_options,
                     )
-                else:
+                elif action in ("status", "unlock"):
                     collected = unlock_ops.execute_unlock(
                         info, args.serial or info["serials"][0], action, out, state, **host_options
                     )
+                else:
+                    raise errors.Stop("invalid_arguments")
                 result.update(collected)
                 result["action"] = action
                 if not result["complete"]:
@@ -188,7 +205,7 @@ def diagnostic_cli(action, argv, *, host_adapter=None):
             result["planned_queries"] = (
                 ["INQUIRY", "Discovery"] if action == "probe" else ["Discovery"]
             )
-            result["plan"] = ACTION_PLANS[action]
+            result["plan"] = EXTRA_PLANS.get(action) or ACTION_PLANS[action]
             if action in ("set-password", "remove-password", "change-password"):
                 result["experimental"] = True
     except errors.Stop as e:
@@ -211,51 +228,42 @@ def diagnostic_cli(action, argv, *, host_adapter=None):
             result["result_save_error_stage"] = "결과 파일 저장"
     result["diagnostic"] = output.diagnostic_summary(result)
     result = i18n.localized_report(result)
-    output.display_diagnostic(result, as_json)
-    return (
-        1
-        if result.get("error") or result.get("result_save_error") or (not result.get("dry_run") and not result["complete"])
-        else 0
-    )
+    return finish(result, args)
 
 
-# ---- Unified command line ----
-def _main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] in ("lock", "relock"):
-        print(
-            i18n.tr("Direct relock is quarantined. Unmount and safely disconnect the SSD."),
-            file=sys.stderr,
-        )
-        return 1
-    if args and args[0] in (
-        "status",
-        "probe",
-        "unlock",
-        "change-password",
-        "probe-default-credential",
-        "set-password",
-        "remove-password",
-    ):
-        return diagnostic_cli(args[0], args[1:])
-    if args and args[0] == "list":
-        return list_cli(args[1:])
-    if args in (["--help"], ["-h"]):
-        print(i18n.help_text())
+def parse_error(exc, argv):
+    report = {"action": "cli", "complete": False, "commands": [],
+              "dry_run": "--execute" not in argv, "result_path": None,
+              "device_commands_sent": False, "changes_may_have_occurred": False,
+              "error": str(exc), "error_stage": "옵션 해석"}
+    if getattr(exc, "suggestion", None):
+        report["suggestion"] = exc.suggestion
+    report["diagnostic"] = output.diagnostic_summary(report)
+    output.display_diagnostic(i18n.localized_report(report), "--json" in argv or "-j" in argv)
+    return 1
+
+
+def _main(argv):
+    try:
+        action, args = parser.parse(argv)
+    except errors.Stop as exc:
+        return parse_error(exc, argv)
+    if action == "version":
+        print(json.dumps({"version": parser.VERSION}) if args.json else "t7 " + parser.VERSION)
         return 0
-    if args and args[0] == "--list":
-        return list_cli(args[1:])
-    if "--execute" in args:
-        # An omitted command means unlock only for a host-only preview.
-        # Never infer a device operation from a flag alone.
-        report = {"action": "cli", "complete": False, "commands": [],
-                  "dry_run": False, "save_results": False, "result_path": None,
-                  "device_commands_sent": False, "changes_may_have_occurred": False,
-                  "error": "explicit_command_required", "error_stage": "옵션 해석"}
-        report["diagnostic"] = output.diagnostic_summary(report)
-        output.display_diagnostic(i18n.localized_report(report), "--json" in args)
-        return 1
-    return diagnostic_cli("unlock", args)
+    if args.help:
+        parser.show_help(action if args.words else None)
+        if args.words:
+            raise SystemExit(0)
+        return 0
+    if action == "list":
+        code = list_cli(args)
+        if not argv and not code:
+            parser.show_help()
+        return code
+    if action in parser.HOST:
+        return host_cli(action, args)
+    return diagnostic_cli(action, args)
 
 
 def main(argv=None):
@@ -264,7 +272,9 @@ def main(argv=None):
     previous = i18n.LANGUAGE
     args = list(sys.argv[1:] if argv is None else argv)
     i18n.LANGUAGE = i18n.locale_language()
-    clean = []
+    # Inspect the language for localized parser errors, but keep the original
+    # option boundaries so a missing selector value can never be filled in.
+    language_only = True
     try:
         index = 0
         while index < len(args):
@@ -276,16 +286,11 @@ def main(argv=None):
                 else:
                     value = token.split("=", 1)[1]
                 if value not in ("en", "ko"):
-                    report = {"action": "cli", "complete": False, "commands": [],
-                              "error": "invalid_language", "error_stage": "옵션 해석",
-                              "dry_run": "--execute" not in args, "result_path": None}
-                    report["diagnostic"] = output.diagnostic_summary(report)
-                    output.display_diagnostic(i18n.localized_report(report), "--json" in args)
-                    return 1
+                    return parse_error(errors.Stop("invalid_language"), args)
                 i18n.LANGUAGE = value
             else:
-                clean.append(token)
+                language_only = False
             index += 1
-        return _main(clean)
+        return _main([] if language_only else args)
     finally:
         i18n.LANGUAGE = previous

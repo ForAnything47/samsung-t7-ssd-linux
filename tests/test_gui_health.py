@@ -35,6 +35,9 @@ class HealthTests(unittest.TestCase):
             self.assertEqual(run.call_count, 1)
             self.assertEqual(run.call_args.args[0], ['/usr/bin/smartctl', '-i', '-H', '-A', '-j', '/dev/fake'])
             self.assertNotIn('NOT-FOR-EXPORT', str(result))
+            saved = health.records.read_operation_logs(info)['entries'][0]
+            self.assertEqual(saved.get('health'), result.get('health'))
+            self.assertNotIn('NOT-FOR-EXPORT', str(saved))
             return result
 
     def test_failure_bits_and_generation_change(self):

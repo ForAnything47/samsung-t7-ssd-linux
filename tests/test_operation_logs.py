@@ -168,7 +168,9 @@ class OperationLogTests(unittest.TestCase):
             source = json.loads(Path(good['log_path']).read_text())
             malformed = [('before', 'invalid'), ('after', [1]), ('outcome', 42),
                          ('partitions', ['bad']), ('diagnostic', 'bad'),
-                         ('updated_at', []), ('complete', 'false')]
+                         ('updated_at', []), ('complete', 'false'),
+                         ('health', []), ('health', {'passed': []}),
+                         ('health', {'sensors': None}), ('health', {'data_units_read': '1'})]
             for key, value in malformed:
                 with self.subTest(field=key):
                     bad = dict(source, run_id='a' * 32)

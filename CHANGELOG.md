@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+- Added grouped CLI commands, device selection by serial, path or recent
+  list number, bilingual help and shell completions for Bash, Zsh and Fish.
+- The CLI and dashboard now read mounted volume statistics independently of
+  swap access. New SMART records include measurements and the health verdict.
 - Added a device selector, mounted-volume usage, optional NVMe SMART readings,
   explicit protection checks, and context-sensitive password controls.
-  Operation logs now combines current session results and saved device records.
+  The operation log viewer now combines current session results and saved device records.
   Preview settings are temporary.
   Preview the new dashboard without hardware using `t7_gui.py --preview`.
 

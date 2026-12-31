@@ -9,6 +9,7 @@ gui_worker.py               Privileged GUI worker with bounded session reuse
 t7manager/
   protocol.py               TCG encoding, parsing and response validation
   health.py                 Optional read-only NVMe health query
+  inventory.py              Shared mounted volume and USB link information
   device.py                 Device identity and generation checks
   safety.py                 Usage, mount and local output checks
   transport.py              Device I/O, shared transfer execution and user input adapter
@@ -22,7 +23,10 @@ t7manager/
     password.py             Password change transaction
     security.py             Initial setup and removal transactions
   cli/
-    main.py                 Arguments and dispatch
+    main.py                 CLI and GUI worker dispatch
+    parser.py               Command grammar, aliases and help
+    selection.py            Device selection and list freshness checks
+    commands.py             Host queries, SMART and interactive menus
     i18n.py                 English/Korean presentation
     output.py               Human and JSON results
 gui/

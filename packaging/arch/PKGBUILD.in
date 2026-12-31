@@ -1,6 +1,6 @@
 pkgname=samsung-t7-ssd-linux
 pkgver=0.1.0.dev1
-pkgrel=16
+pkgrel=17
 pkgdesc='Unofficial Samsung T7 SSD password management for Linux'
 arch=('any')
 url='https://github.com/ForAnything47/samsung-t7-ssd-linux'
@@ -30,6 +30,9 @@ package() {
     install -m755 packaging/arch/t7 "$pkgdir/usr/bin/t7"
     install -m755 packaging/arch/t7-gui "$pkgdir/usr/bin/t7-gui"
     install -Dm644 packaging/arch/t7.desktop "$pkgdir/usr/share/applications/t7.desktop"
+    install -Dm644 packaging/completions/t7.bash "$pkgdir/usr/share/bash-completion/completions/t7"
+    install -Dm644 packaging/completions/_t7 "$pkgdir/usr/share/zsh/site-functions/_t7"
+    install -Dm644 packaging/completions/t7.fish "$pkgdir/usr/share/fish/vendor_completions.d/t7.fish"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
     install -m644 CHANGELOG.md "$pkgdir/usr/share/doc/$pkgname/"
