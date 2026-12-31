@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Privileged GUI operation bridge with optional bounded session reuse. Only JSON events cross stdout.
 
-The existing CLI owns device selection, journals, locks and protocol execution.
+The shared execution service owns device selection, journals, locks and protocol execution.
 Passwords travel over stdin for each operation, never through argv, environment or files.
 """
 import argparse
-import contextlib
-import io
 import json
 import resource
 import sys
@@ -18,8 +16,9 @@ from pathlib import Path
 # -I deliberately excludes user site packages and PYTHONPATH. Load only the
 # colocated core package; installing a root-owned copy is required for system packaging.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from t7manager import device, errors, health, records
-from t7manager.cli import i18n, main as cli
+from t7manager import errors, health, records
+from t7manager.cli import i18n, output
+from t7manager.services import execution, selection
 
 
 def send(event):
@@ -86,35 +85,29 @@ def run_operation(action, serial, allow, day=None):
         report = health.read_health(serial, allow)
     elif action == 'logs':
         try:
-            matches = [info for info in device.list_devices(family=True) if serial in info['serials']]
-            if len(matches) != 1:
-                raise errors.Stop('matching_T7_not_found')
-            report = records.read_operation_logs(matches[0], day)
+            info, _ = selection.select({}, serial)
+            report = records.read_operation_logs(info, day)
         except (errors.Stop, OSError, ValueError):
             report = {'action': 'logs', 'complete': False, 'error': 'operation_logs_unavailable',
                       'device_commands_sent': False}
     else:
-        report = run_cli(action, serial, allow)
+        report = device_report(action, serial, allow)
     send({'event': 'result', 'report': report})
     return 0 if report.get('complete') is True else 1
 
 
-def run_cli(action, serial, allow):
-    argv = ['--serial=' + serial, '--execute', '--json']
-    if allow:
-        argv.append('--allow-unverified-model')
+def device_report(action, serial, allow):
+    request = execution.Request(serial, execute=True, allow_unverified_model=allow)
+    result = execution.execute(action, request, host_adapter=GuiHost)
+    # Preserve the worker's English report format and exit-mismatch behavior.
+    if result.get('complete') is True and (result.get('error') or result.get('result_save_error')):
+        return {'action': action, 'complete': False, 'error': 'cli_exit_mismatch'}
     previous_language = i18n.LANGUAGE
     i18n.LANGUAGE = 'en'
-    output = io.StringIO()
     try:
-        with contextlib.redirect_stdout(output):
-            code = cli.diagnostic_cli(action, argv, host_adapter=GuiHost)
+        return output.prepare_report(result)
     finally:
         i18n.LANGUAGE = previous_language
-    report = json.loads(output.getvalue())
-    if code != 0 and report.get('complete') is True:
-        report = {'action': action, 'complete': False, 'error': 'cli_exit_mismatch'}
-    return report
 
 
 def session_request(deadline):

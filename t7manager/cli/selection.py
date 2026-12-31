@@ -1,6 +1,4 @@
 """Host-only selection. Never use stored paths or serials to open an SSD."""
-import hashlib
-import json
 import os
 from pathlib import Path
 import secrets
@@ -8,7 +6,8 @@ import stat
 import sys
 import time
 
-from t7manager import device, errors
+from t7manager import errors
+from t7manager.services.selection import signature
 from . import i18n
 
 
@@ -27,12 +26,6 @@ def capacity(info):
 def describe(info, size):
     capacity_text = f'{size / 1e9:.0f} GB' if size else '?'
     return f"{info['model']}  {info['device']}  {capacity_text}  {', '.join(info['serials'])}"
-
-
-def signature(devices):
-    # Includes diskseq even if a replug reuses both the device name and serial.
-    rows = [(d, device.generation(d)) for d in devices]
-    return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
 
 
 def runtime_uid():
@@ -95,14 +88,14 @@ def choose(prompt, count):
     return int(answer) - 1
 
 
-def select(args, report):
-    devices = device.list_devices(family=True)
+def pick_device(args, devices):
+    """Apply a path, a verified list number or an interactive terminal choice."""
     selected = devices
     stamp = None
-    if args.serial:
-        selected = [d for d in devices if args.serial in d['serials']]
-    elif args.device and not args.device.isdecimal():
+    if args.device and not args.device.isdecimal():
         selected = [d for d in devices if d['device'] == args.device]
+        if len(selected) == 1 and selected[0]['serials']:
+            stamp = signature(devices)
     elif args.device:
         stamp = signature(devices)
         verify_number(stamp)
@@ -114,24 +107,4 @@ def select(args, report):
             print(f'{i}. {describe(candidate, capacity(candidate))}', file=sys.stderr)
         idx = choose(i18n.tr('장치 선택 (q 취소): '), len(devices))
         selected = [devices[idx]]
-    if args.serial and len(selected) > 1:
-        raise errors.Stop('ambiguous_serial_multiple_devices')
-    if len(selected) != 1:
-        report['candidates'] = devices
-        raise errors.Stop('specify_serial_from_list' if selected else 'matching_T7_not_found')
-    info = selected[0]
-    if not info['serials']:
-        raise errors.Stop('device_serial_unavailable')
-    serial = args.serial or info['serials'][0]
-    if sum(serial in d['serials'] for d in devices) != 1:
-        raise errors.Stop('ambiguous_serial_multiple_devices')
-    if args.device and stamp is None:
-        stamp = signature(devices)
-    if stamp:
-        recheck(stamp)
-    return info, stamp
-
-
-def recheck(stamp):
-    if stamp and signature(device.list_devices(family=True)) != stamp:
-        raise errors.Stop('device_identity_or_generation_changed')
+    return selected, stamp
