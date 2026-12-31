@@ -9,8 +9,8 @@ from PySide6.QtWidgets import QMessageBox
 from .backend import CliRunner
 from .dashboard import Dashboard, amount, drive_image, tr
 from .explanations import failure_explanation
-from .log_viewer import LogViewer
-from .password_dialog import PasswordDialog
+from .dialogs.log_viewer import LogViewer
+from .dialogs.password_dialog import PasswordDialog
 
 
 class LiveWindow(Dashboard):

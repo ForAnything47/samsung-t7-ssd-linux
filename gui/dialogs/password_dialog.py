@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLineEdit, QVBoxLayout)
 
-from .widgets import label, tr
+from ..widgets import label, tr
 
 
 class PasswordDialog(QDialog):

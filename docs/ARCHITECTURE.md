@@ -30,23 +30,20 @@ t7manager/
     i18n.py                 English/Korean presentation
     output.py               Human and JSON results
 gui/
-  live.py                   Selected device and operation controls
-  dashboard.py              Overview, SMART, device and security tabs
-  widgets.py                Two-line device picker and shared controls
-  drives.svg                Device illustrations
-  password_dialog.py        Ordered, masked input for one operation
-  inventory.py              Unprivileged host storage observations
-  simulation/preview.py                Hardware-free dashboard runner
-  backend.py                Privileged worker communication
-  base_window.py            Shared settings and text export
-  simulation/window.py                 Demo-only controls and simulation
-  simulation/details_window.py        Legacy demo operation details window
-  log_viewer.py            Current session and saved device records
-  preferences.py           Theme and authorization-session settings
-  theme.py                  Themes and icons
-  details.py                Human-readable result summaries
-  explanations.py          Human-readable failure explanations
-  simulation/model.py                  Hardware-free simulation
+  live.py                     Device selection and action dispatch
+  dashboard.py                Dashboard shell and tab coordination
+  tabs/                       Overview, SMART, device info and security views
+  dialogs/                    Password, SMART, activity and settings dialogs
+  widgets/                    Device picker, measurements and shared controls
+  assets/drives.svg           Device illustrations
+  formatting.py               Shared display units and SMART labels
+  inventory.py                Unprivileged device list helper
+  simulation/                 Dashboard preview and legacy demo
+  backend.py                  Privileged worker communication
+  base_window.py              Shared settings and text export
+  theme.py                    Themes and icons
+  details.py                  Human-readable result summaries
+  explanations.py             Human-readable failure explanations
 ```
 
 ```mermaid

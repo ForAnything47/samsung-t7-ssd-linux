@@ -9,9 +9,10 @@ from PySide6.QtWidgets import (
     QSplitter, QStyleFactory, QTabBar, QTabWidget, QTextEdit, QVBoxLayout, QWidget,
 )
 
-from . import theme
-from .details import summary
-from .widgets import button, label, set_symbol, tr
+from .. import theme
+from ..details import summary
+from ..formatting import smart_rows
+from ..widgets import button, label, set_symbol, tr
 
 
 def action_title(action):
@@ -324,7 +325,6 @@ def summary_fields(action, report, device):
             fields.append((d.get('model', '?'), d.get('device', '?') + ' · ' + ', '.join(d.get('serials', []))))
         fields.append((tr('SSD commands', '장치 명령'), tr('None sent', '전송 안 함')))
     if action == 'smart' and report.get('health'):
-        from .dashboard import smart_rows
         fields.extend((k, v) for k, v in smart_rows(report['health']) if v != '—')
     state = report.get('after') or report.get('discovery') or report.get('before')
     if state:

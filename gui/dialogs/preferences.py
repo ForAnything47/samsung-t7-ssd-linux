@@ -4,8 +4,8 @@ from PySide6.QtWidgets import (QButtonGroup, QDialog, QDialogButtonBox, QHBoxLay
                                QListView, QStyleFactory, QVBoxLayout)
 
 from PySide6.QtGui import QIcon
-from . import theme as appearance
-from .widgets import tr, label, button, set_symbol
+from .. import theme as appearance
+from ..widgets import tr, label, button, set_symbol
 
 DURATIONS = (0, 60, 300, 900)
 

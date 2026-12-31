@@ -55,8 +55,8 @@ class WidgetTests(unittest.TestCase):
 
     def setUp(self):
         from unittest.mock import patch
-        self.pref_load = patch('gui.preferences.load', return_value=('light', 0))
-        self.pref_save = patch('gui.preferences.save', return_value=True)
+        self.pref_load = patch('gui.dialogs.preferences.load', return_value=('light', 0))
+        self.pref_save = patch('gui.dialogs.preferences.save', return_value=True)
         self.pref_load.start()
         self.pref_save.start()
         self.addCleanup(self.pref_load.stop)
