@@ -33,8 +33,8 @@ class LiveTests(unittest.TestCase):
 
     def setUp(self):
         from unittest.mock import patch
-        self.pref_load = patch('gui.preferences.load', return_value=('light', 0))
-        self.pref_save = patch('gui.preferences.save', return_value=True)
+        self.pref_load = patch('gui.dialogs.preferences.load', return_value=('light', 0))
+        self.pref_save = patch('gui.dialogs.preferences.save', return_value=True)
         self.pref_load.start()
         self.pref_save.start()
         self.addCleanup(self.pref_load.stop)
@@ -162,7 +162,7 @@ else:
         script = """
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QCoreApplication, QEvent
-from gui.log_viewer import LogViewer
+from gui.dialogs.log_viewer import LogViewer
 from shiboken6 import isValid
 app = QApplication([])
 for _ in range(5):
@@ -178,7 +178,7 @@ for _ in range(5):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_log_summary_failure_preserves_json_and_next_selection(self):
-        from gui.log_viewer import LogViewer
+        from gui.dialogs.log_viewer import LogViewer
         viewer = LogViewer(lambda day: None)
         def dispose_viewer():
             viewer.close()
@@ -329,7 +329,7 @@ for _ in range(5):
         self.assertTrue(w.health_table.isVisible())
         self.assertRegex(w.sample_time.text(), r'\d\d:\d\d:\d\d$')
         self.assertEqual(w.smart_button.text(), tr('Refresh', '새로고침'))
-        with patch('gui.dashboard.QDialog.exec', return_value=0) as opened:
+        with patch('gui.dialogs.smart.QDialog.exec', return_value=0) as opened:
             w.smart_details.click()
             opened.assert_called_once()
         w.tabs.setCurrentIndex(0)
@@ -380,7 +380,7 @@ for _ in range(5):
     def test_preview_completes_modes_with_no_device_runner(self):
         from PySide6.QtWidgets import QMessageBox
         from gui.simulation.preview import preview_window
-        from gui.password_dialog import PasswordDialog
+        from gui.dialogs.password_dialog import PasswordDialog
         with patch('gui.backend.CliRunner.start', side_effect=AssertionError), \
                 patch('gui.live.QMessageBox.question', return_value=QMessageBox.StandardButton.Yes), \
                 patch.object(PasswordDialog, 'exec', return_value=1):
@@ -407,7 +407,7 @@ for _ in range(5):
                 w.deleteLater()
 
     def test_password_form_answers_only_in_prompt_order_and_clears(self):
-        from gui.password_dialog import PasswordDialog
+        from gui.dialogs.password_dialog import PasswordDialog
         dialog = PasswordDialog(self.window, 'change-password', 'fake')
         for name, value in [('current', 'Old1234'), ('new', 'New1234'), ('confirm', 'typo')]:
             dialog.inputs[name].setText(value)
@@ -628,8 +628,8 @@ raise SystemExit(worker.main())
 
     def test_preview_settings_cancel_and_apply_do_not_persist(self):
         from gui.simulation.preview import preview_window
-        from gui.preferences import SettingsDialog
-        with patch('gui.preferences.save', side_effect=AssertionError), patch('gui.backend.CliRunner.start', side_effect=AssertionError):
+        from gui.dialogs.preferences import SettingsDialog
+        with patch('gui.dialogs.preferences.save', side_effect=AssertionError), patch('gui.backend.CliRunner.start', side_effect=AssertionError):
             w = preview_window()
             self.addCleanup(w.deleteLater)
             for _ in range(5):

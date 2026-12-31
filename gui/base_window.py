@@ -4,7 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import QSaveFile, QIODevice
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow
 
-from . import preferences
+from .dialogs import preferences
 
 
 class BaseWindow(QMainWindow):
