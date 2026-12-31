@@ -62,7 +62,7 @@ class LiveTests(unittest.TestCase):
 
     def test_live_window_has_no_demo_runtime(self):
         from gui.base_window import BaseWindow
-        from gui.window import Window
+        from gui.simulation.window import Window
         self.assertIsInstance(self.window, BaseWindow)
         self.assertNotIsInstance(self.window, Window)
         for name in ('model', 'timer', 'scenario', 'password'):
@@ -127,14 +127,15 @@ import sys
 from unittest.mock import patch
 from PySide6.QtCore import QTimer
 from shiboken6 import isValid
-from gui.live import LiveWindow
-from gui.window import Window
 from t7_gui import main
-window_type = Window if '--demo' in sys.argv else LiveWindow
+if '--demo' in sys.argv:
+    from gui.simulation.window import Window as window_type
+else:
+    from gui.live import LiveWindow as window_type
 original_init = window_type.__init__
 windows = []
 def start_and_close(window):
-    if window_type is LiveWindow:
+    if '--demo' not in sys.argv:
         original_init(window, auto_refresh=False)
     else:
         original_init(window)
@@ -143,6 +144,10 @@ def start_and_close(window):
 with patch.object(window_type, '__init__', start_and_close):
     assert main() == 0
 assert len(windows) == 1 and not isValid(windows[0])
+if '--demo' in sys.argv:
+    assert 'gui.live' not in sys.modules
+else:
+    assert 'gui.simulation' not in sys.modules
 """
         for args in ([], ['--demo']):
             with self.subTest(args=args):
@@ -374,7 +379,7 @@ for _ in range(5):
 
     def test_preview_completes_modes_with_no_device_runner(self):
         from PySide6.QtWidgets import QMessageBox
-        from gui.preview import preview_window
+        from gui.simulation.preview import preview_window
         from gui.password_dialog import PasswordDialog
         with patch('gui.backend.CliRunner.start', side_effect=AssertionError), \
                 patch('gui.live.QMessageBox.question', return_value=QMessageBox.StandardButton.Yes), \
@@ -622,7 +627,7 @@ raise SystemExit(worker.main())
             self.assertEqual(w.verdict.objectName(), expected)
 
     def test_preview_settings_cancel_and_apply_do_not_persist(self):
-        from gui.preview import preview_window
+        from gui.simulation.preview import preview_window
         from gui.preferences import SettingsDialog
         with patch('gui.preferences.save', side_effect=AssertionError), patch('gui.backend.CliRunner.start', side_effect=AssertionError):
             w = preview_window()
@@ -666,7 +671,7 @@ raise SystemExit(worker.main())
         self.assertFalse(w.live_busy)
 
     def test_preview_state_switches_are_exclusive_and_preview_only(self):
-        from gui.preview import preview_window
+        from gui.simulation.preview import preview_window
         self.assertFalse(hasattr(self.window, 'example_modes'))
         w = preview_window()
         self.addCleanup(w.deleteLater)

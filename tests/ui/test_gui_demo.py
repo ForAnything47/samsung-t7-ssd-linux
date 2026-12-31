@@ -1,7 +1,7 @@
 """Mock GUI checks. Qt-specific checks skip when the optional extra is absent."""
 import os
 import unittest
-from gui.model import DEVICES, SCENARIOS, DemoModel
+from gui.simulation.model import DEVICES, SCENARIOS, DemoModel
 
 
 class ModelTests(unittest.TestCase):
@@ -42,7 +42,7 @@ class ModelTests(unittest.TestCase):
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 try:
     from PySide6.QtWidgets import QApplication
-    from gui.window import Window
+    from gui.simulation.window import Window
 except ModuleNotFoundError:
     QApplication = None
 
@@ -94,12 +94,12 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(self.app.clipboard().text(), text)
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "details.txt"
-            with patch("gui.window.QFileDialog.getSaveFileName", return_value=(str(target), "")):
+            with patch("gui.base_window.QFileDialog.getSaveFileName", return_value=(str(target), "")):
                 window.save_detail_text()
             self.assertEqual(target.read_text(), text)
             pending = Path(folder) / "pending.json"
             pending.write_text("original")
-            with patch("gui.window.QFileDialog.getSaveFileName", return_value=(str(pending), "")):
+            with patch("gui.base_window.QFileDialog.getSaveFileName", return_value=(str(pending), "")):
                 window.save_detail_text()
             self.assertEqual(pending.read_text(), "original")
 
@@ -179,7 +179,7 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(self.app.clipboard().text(), details.editor.toPlainText())
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "details.txt"
-            with patch("gui.window.QFileDialog.getSaveFileName", return_value=(str(target), "")):
+            with patch("gui.base_window.QFileDialog.getSaveFileName", return_value=(str(target), "")):
                 details.save_text()
             self.assertEqual(target.read_text(), details.editor.toPlainText())
         details.close()

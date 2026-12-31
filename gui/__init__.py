@@ -1,1 +1,1 @@
-"""Optional, simulated Qt interface. No hardware backend is connected."""
+"""Optional PySide6 dashboard and hardware-free simulations."""

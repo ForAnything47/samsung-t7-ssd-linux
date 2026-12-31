@@ -36,17 +36,17 @@ gui/
   drives.svg                Device illustrations
   password_dialog.py        Ordered, masked input for one operation
   inventory.py              Unprivileged host storage observations
-  preview.py                Hardware-free dashboard runner
+  simulation/preview.py                Hardware-free dashboard runner
   backend.py                Privileged worker communication
-  base_window.py            Shared layout, settings and details presentation
-  window.py                 Demo-only controls and simulation
-  details_window.py        Legacy demo operation details window
+  base_window.py            Shared settings and text export
+  simulation/window.py                 Demo-only controls and simulation
+  simulation/details_window.py        Legacy demo operation details window
   log_viewer.py            Current session and saved device records
   preferences.py           Theme and authorization-session settings
   theme.py                  Themes and icons
   details.py                Human-readable result summaries
   explanations.py          Human-readable failure explanations
-  model.py                  Hardware-free simulation
+  simulation/model.py                  Hardware-free simulation
 ```
 
 ```mermaid
