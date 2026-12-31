@@ -1,10 +1,9 @@
 """In-memory dashboard simulator. No CLI, worker, settings writes or hardware."""
 from PySide6.QtCore import QObject, QTimer, Signal
-
-from .live import LiveWindow
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QWidget
 
-from .widgets import button, label, tr
+from ..live import LiveWindow
+from ..widgets import button, label, tr
 
 
 class PreviewRunner(QObject):

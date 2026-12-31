@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch device-status GUI; --demo selects the hardware-free simulation."""
+"""Launch the live dashboard, its simulation (--preview), or the legacy demo (--demo)."""
 import sys
 import argparse
 import resource
@@ -19,7 +19,6 @@ def main():
     try:
         from PySide6.QtCore import Qt, QLocale
         from PySide6.QtWidgets import QApplication
-        from gui.window import Window
     except ModuleNotFoundError as exc:
         if exc.name != "PySide6":
             raise
@@ -31,9 +30,10 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("T7 SSD Password Manager")
     if args.preview:
-        from gui.preview import preview_window
+        from gui.simulation.preview import preview_window
         window = preview_window()
     elif args.demo:
+        from gui.simulation.window import Window
         window = Window()
     else:
         from gui.live import LiveWindow

@@ -1,4 +1,4 @@
-"""Resizable, read-only view of the main window's operation details."""
+"""Resizable, read-only view of the legacy demo's operation details."""
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QPushButton, QStyleFactory, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import theme
+from .. import theme
 
 
 class DetailsWindow(QMainWindow):
