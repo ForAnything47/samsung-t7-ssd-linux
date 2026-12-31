@@ -1,6 +1,6 @@
 """Light/dark palette, toolbar icons and theme-independent popup rendering."""
 from PySide6.QtCore import Qt, QRectF, QPointF
-from PySide6.QtGui import QIcon, QPixmap, QPainter, QPen, QColor, QPolygonF
+from PySide6.QtGui import QFontDatabase, QIcon, QPixmap, QPainter, QPen, QColor, QPolygonF
 from PySide6.QtWidgets import QComboBox, QProxyStyle, QStyle, QFrame
 
 
@@ -37,7 +37,7 @@ class ComboListStyle(QProxyStyle):
 class ScenarioCombo(QComboBox):
     def paintEvent(self, event):
         super().paintEvent(event)
-        if self.objectName() in ("detailMode", "logDate"):
+        if self.objectName() in ("detailMode", "logDate", "selector", "duration"):
             # Draw the arrow inside the single rounded border. Native styles
             # otherwise paint a separate rectangular button over its edge.
             painter = QPainter(self)
@@ -117,3 +117,75 @@ def stylesheet(dark):
             stylesheet = stylesheet.replace(light, replacement)
         stylesheet = stylesheet.replace("background: white", "background: #202c3b")
     return stylesheet
+
+
+def colors(dark):
+    if dark:
+        return dict(bg='#151b24', fg='#edf1fa', muted='#c3cede', panel='#1e2631', border='#334155',
+                    blue='#8abaff', tint='#21395c', danger='#ff9393', green='#5adfb7', mint='#163d37')
+    return dict(bg='#ffffff', fg='#252931', muted='#485365', panel='#f7f7f9', border='#dfe3eb',
+                blue='#2968dd', tint='#eaf2ff', danger='#ce2b40', green='#007b59', mint='#e1f7ef')
+
+
+def dashboard_style(dark):
+    # Prefer a family with distinct Korean medium and bold faces when installed.
+    families = QFontDatabase.families()
+    korean = next((name for name in ('Pretendard', 'Noto Sans KR', 'Noto Sans CJK KR')
+                   if name in families), None)
+    style = """
+    #canvas { background:@bg; }
+    #dashboard, #dashboard QWidget, QDialog#sheet, #sheet QWidget { background: @bg; color: @fg; @family font-size:15px; font-weight:500; }
+    #dashboard QLabel, #sheet QLabel { background: transparent; }
+    #dashboard QLabel#brand, #sheet QLabel#brand { font-size:20px; font-weight:700; }
+    #dashboard QLabel#strong, #sheet QLabel#strong { font-weight:700; font-size:16px; }
+    #dashboard QLabel#badge, #sheet QLabel#badge { color:@blue; background:@tint; padding:4px 9px; border-radius:11px; font-size:13px; font-weight:500; }
+    #dashboard QLabel#muted, #sheet QLabel#muted, QLabel#key { color:@muted; font-size:14px; font-weight:500; }
+    #dashboard QLabel#storage, #dashboard QLabel#metricTitle { color:@fg; font-weight:600; font-size:15px; }
+    #dashboard QLabel#reading { font-weight:700; font-size:22px; }
+    #dashboard QLabel#symbol, #sheet QLabel#symbol { background:@tint; border-radius:10px; }
+    #dashboard QLabel#thermometer { background:@tint; border-radius:33px; }
+    #dashboard QLabel#shield, #dashboard QLabel#on, #sheet QLabel#on { color:@green; background:@mint; border-radius:10px; padding:2px 8px; font-size:13px; font-weight:500; }
+    #dashboard QLabel#health { font-size:21px; font-weight:700; color:@green; }
+    #dashboard QLabel#alert, #sheet QLabel#alert { color:@danger; font-weight:600; }
+    #dashboard QLabel#mounted { color:@green; font-size:14px; font-weight:500; }
+    #dashboard QLabel#number { font-weight:700; font-size:29px; }
+    #dashboard QLabel#ring { font-weight:700; font-size:18px; }
+    #dashboard QPushButton#metric { background:@panel; border:1px solid @border; border-radius:11px; padding:0; }
+    #dashboard QPushButton#metric:hover, #dashboard QPushButton#metric:focus { border-color:@blue; }
+    #dashboard QFrame#securityRow, #dashboard QFrame#footer { border-top:1px solid @border; }
+    #dashboard QFrame#separator { background:@border; }
+    #dashboard QFrame#hint, #sheet QFrame#hint { background:@panel; border-radius:8px; }
+    #dashboard QPushButton, #sheet QPushButton { background:@panel; border:1px solid @border; padding:8px 12px; border-radius:7px; font-size:15px; font-weight:500; }
+    #dashboard QPushButton#tool { background:transparent; border:1px solid transparent; padding:6px 8px; }
+    #dashboard QPushButton#primary, #sheet QPushButton#primary { background:#2564c9; color:white; border-color:#2564c9; }
+    #dashboard QPushButton#accent, #dashboard QPushButton:checked, #sheet QPushButton:checked { background:@tint; color:@blue; border-color:@blue; font-weight:600; }
+    #dashboard QPushButton#danger { background:@bg; color:@danger; border-color:@danger; font-weight:600; }
+    #sheet QPushButton#danger { background:#bc2439; color:white; border-color:#bc2439; }
+    #dashboard QPushButton:hover, #dashboard QPushButton:focus, #sheet QPushButton:hover, #sheet QPushButton:focus { border-color:@blue; }
+    #dashboard QPushButton#tool:hover, #dashboard QPushButton#tool:focus { background:@panel; border-color:@border; }
+    #dashboard QPushButton:disabled, #sheet QPushButton:disabled, #dashboard QPushButton#primary:disabled, #sheet QPushButton#primary:disabled, #sheet QPushButton#danger:disabled { color:@muted; background:@panel; border-color:@border; }
+    #dashboard QComboBox#selector { background:@panel; border:1px solid @border; padding:6px 30px 6px 10px; font-weight:700; font-size:16px; border-radius:9px; }
+    #dashboard QComboBox#selector:hover, #dashboard QComboBox#selector:focus { border-color:@blue; }
+    #sheet QComboBox#duration::drop-down { border:none; width:28px; }
+    #dashboard QComboBox#selector::drop-down { border:0; width:25px; }
+    #dashboard QProgressBar { border:none; background:@border; min-height:8px; max-height:8px; border-radius:4px; }
+    #dashboard QProgressBar::chunk { background:#3981ed; border-radius:4px; }
+    #dashboard QScrollBar:vertical, #sheet QScrollBar:vertical { width:9px; background:@panel; }
+    #dashboard QScrollBar::handle:vertical, #sheet QScrollBar::handle:vertical { background:@border; min-height:24px; border-radius:4px; }
+    #dashboard QScrollBar::add-line:vertical, #dashboard QScrollBar::sub-line:vertical { height:0; }
+    #dashboard QTabWidget::pane, #sheet QTabWidget::pane { border:none; border-top:1px solid @border; padding-top:5px; }
+    #dashboard QTabBar::tab, #sheet QTabBar::tab { padding:10px 10px; margin-right:14px; color:@muted; border-bottom:3px solid transparent; font-weight:600; font-size:15px; }
+    #dashboard QTabBar::tab:selected, #sheet QTabBar::tab:selected { color:@blue; border-bottom-color:@blue; font-weight:700; }
+    #dashboard QTabBar::tab:hover, #sheet QTabBar::tab:hover { background:@panel; }
+    QLabel#key, QLabel#value { border-bottom:1px solid @border; padding:4px 0; }
+    #sheet QListWidget { background:@panel; border:1px solid @border; padding:4px; }
+    #sheet QListWidget::item { padding:11px; border-radius:7px; }
+    #sheet QListWidget::item:selected { color:@blue; background:@tint; }
+    #sheet QTextEdit, #sheet QPlainTextEdit { border:1px solid @border; padding:10px; border-radius:7px; }
+    #sheet QLineEdit, #sheet QComboBox { background:@panel; border:1px solid @border; padding:9px 14px; border-radius:7px; }
+    #sheet QLineEdit:focus, #sheet QComboBox:focus { border-color:@blue; }
+    """
+    style = style.replace('@family', f'font-family:"{korean}";' if korean else '')
+    for name, value in colors(dark).items():
+        style = style.replace('@' + name, value)
+    return style

@@ -37,7 +37,7 @@ ERROR_MESSAGES = {
 def diagnostic_summary(result):
     action = result.get("action")
     error = result.get("error")
-    read_only_action = action in ("list", "status", "probe", "probe-default-credential")
+    read_only_action = action in ("list", "status", "protection", "probe", "probe-default-credential")
     host_stage = result.get("error_stage") in (
         "옵션 해석", "장치 선택", "로그 저장 위치 검사", "장치 사용 여부 검사",
         "실행 환경 검사", "동시 실행 검사",

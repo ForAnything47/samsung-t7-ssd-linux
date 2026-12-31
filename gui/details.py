@@ -26,6 +26,10 @@ def summary(action, report):
             lines.append('Last observed lock state: ' + ('Locked' if locked is True else 'Unlocked' if locked is False else 'Unknown'))
             if 'after' not in report and not success:
                 lines.append('This observation predates the failure; current state is not confirmed.')
+        if report.get('password_security') in ('enabled', 'disabled'):
+            lines.append('Password protection: ' + report['password_security'])
+        if action == 'smart' and success:
+            lines.append('NVMe health query completed.')
         if action == 'probe':
             if report.get('inquiry'):
                 lines.append('Device revision: ' + str(report['inquiry'].get('revision', 'Unknown')))

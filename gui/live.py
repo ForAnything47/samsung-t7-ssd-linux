@@ -1,168 +1,159 @@
-"""Real-device operations reuse the CLI safety and transaction flows."""
-import json
+"""Live dashboard. Only user actions dispatch device operations."""
+from copy import deepcopy
+from datetime import datetime
+
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtWidgets import QLabel, QPushButton, QInputDialog, QLineEdit, QMessageBox, QHBoxLayout
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QMessageBox
+
 from .backend import CliRunner
-from .base_window import BaseWindow
+from .dashboard import Dashboard, amount, drive_image, tr
 from .explanations import failure_explanation
 from .log_viewer import LogViewer
+from .password_dialog import PasswordDialog
 
 
-class LiveWindow(BaseWindow):
+class LiveWindow(Dashboard):
     def __init__(self, runner=None, auto_refresh=True):
-        self.live_ready = False
+        self.live_busy = False
+        self.log_request_view = None
+        self.selected = self.log_viewer = self.prompt_dialog = None
+        self.mode = self.locked = None
+        self.candidates = []
+        self.session = []
+        self.action = None
         super().__init__()
-        self.setWindowTitle('T7 · Device status')
+        self.setWindowTitle('Samsung T7')
         self.runner = runner or CliRunner(self)
         self.runner.completed.connect(self.received)
         self.runner.password_required.connect(self.ask_password)
-        self.log_viewer = None
-        self.candidates = []
-        self.live_busy = False
-        self.selected = None
-        self.live_ready = True
-        self.findChild(QLabel, 'banner').setText('DEVICE STATUS   ·   List: host only   ·   Status: explicit administrator authorization')
-        self.devices_label.setText('DEVICES')
-        self.footer.setText('Status sends a Discovery query. Password operations use the existing CLI checks and operation logs.\nDisplayed states are last observations.')
-        for label in self.findChildren(QLabel):
-            label.setTextFormat(Qt.TextFormat.PlainText)
-        self.reset_button.setText('Refresh devices')
-        self.logs_button = QPushButton('Operation logs')
-        self.logs_button.setAccessibleName('View operation logs for selected device')
-        self.logs_button.clicked.connect(self.open_logs)
-        title_row = self.title_row
-        title_row.insertWidget(title_row.indexOf(self.settings_button), self.logs_button)
-        self.unlock.setText('Refresh status')
-        self.real_unlock = QPushButton('Unlock device')
-        self.real_unlock.setObjectName('primary')
-        self.real_unlock.clicked.connect(self.unlock_device)
-        self.unlock_row().addWidget(self.real_unlock)
-        self.password_buttons = {}
-        row = QHBoxLayout()
-        for action, title in (('change-password', 'Change password'), ('set-password', 'Set password'), ('remove-password', 'Remove password')):
-            button = QPushButton(title)
-            button.clicked.connect(lambda checked=False, operation=action: self.password_operation(operation))
-            row.addWidget(button)
-            self.password_buttons[action] = button
-        # Keep password controls on their own row at narrow window widths.
-        buttons = self.unlock_row()
-        parent = buttons.parent()
-        parent.insertLayout(parent.indexOf(buttons) + 1, row)
-        self.unverified.setText('Allow operations for this unverified model')
-        self.unverified.toggled.connect(self.render)
-        self.devices.blockSignals(True)
-        self.devices.clear()
-        self.devices.blockSignals(False)
-        self.set_detail_text('Select a device and choose Refresh status. Listing alone sends no SSD commands.')
-        self.heading.setText('No device selected')
-        self.details.setText('Refresh the device list to begin.')
-        self.message.setText('Ready')
-        self.render()
+        self.preview_badge.setVisible(getattr(self.runner, 'simulated', False))
+        self.select_device()
         if auto_refresh:
             QTimer.singleShot(0, self.refresh_devices)
-
-    def build_controls(self, right):
-        from PySide6.QtWidgets import QCheckBox
-        self.unverified = QCheckBox()
-        right.addWidget(self.unverified)
-        self.action_row = QHBoxLayout()
-        self.unlock = QPushButton('Refresh status')
-        self.unlock.setObjectName('primary')
-        self.unlock.clicked.connect(self.start)
-        self.action_row.addWidget(self.unlock)
-        right.addLayout(self.action_row)
-        self.devices.currentRowChanged.connect(self.select_device)
-        self.reset_button.clicked.connect(self.refresh_devices)
 
     def unlock_row(self):
         return self.action_row
 
+    def start(self):
+        self.dispatch('status', self.unlock)
+
     def unlock_device(self):
-        if self.live_busy or not self.selected or not self.real_unlock.isEnabled():
+        self.dispatch('unlock', self.real_unlock)
+
+    def check_protection(self):
+        self.dispatch('protection', self.protection)
+
+    def read_smart(self):
+        self.dispatch('smart', self.smart_button)
+
+    def dispatch(self, action, control):
+        if self.live_busy or not self.selected or not control.isEnabled():
             return
-        self.heading.setText('Unlock in progress')
-        self.run('unlock', self.selected['serials'][0], self.unverified.isChecked())
+        self.run(action, self.selected['serials'][0], self.unverified.isChecked())
 
     def password_operation(self, action):
-        if self.live_busy or not self.selected or not self.password_buttons[action].isEnabled():
+        control = self.password_buttons[action]
+        if self.live_busy or not self.selected or not control.isEnabled():
             return
         if action == 'remove-password':
-            answer = QMessageBox.question(self, 'Remove password security',
-                'Remove password protection from the selected SSD? Its data will become accessible without a password. The current password is required.',
+            answer = QMessageBox.question(
+                self, tr('Turn off protection', '보호 끄기'),
+                tr('Remove password protection? Anyone with this SSD will be able to access its files.',
+                   '비밀번호 보호를 끌까요? 이 SSD를 연결한 사람은 비밀번호 없이 파일을 열 수 있습니다.')
+                + '\n\n' + self.devices.currentText(),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
                 return
-        self.run(action, self.selected['serials'][0], self.unverified.isChecked())
+        self.dispatch(action, control)
+
+    def clear_prompt(self):
+        if self.prompt_dialog:
+            self.prompt_dialog.dispose()
+            self.prompt_dialog = None
 
     def ask_password(self):
-        dialog = QInputDialog(self)
-        dialog.setWindowTitle('T7 SSD password')
-        prompt = getattr(self.runner, 'prompt', 'current')
-        current_label = 'Current T7 SSD password (not your administrator password):'
-        dialog.setLabelText({'current': current_label,
-                             'new': 'New T7 SSD password:',
-                             'confirm': 'Re-enter the new T7 SSD password:'}[prompt])
-        dialog.setTextEchoMode(QLineEdit.EchoMode.Password)
-        accepted = dialog.exec()
-        password = dialog.textValue() if accepted else None
-        dialog.setTextValue('')
-        dialog.deleteLater()
-        self.runner.provide_password(password)
-        password = None
-        self.message.setText('Waiting for CLI completion. Do not disconnect the SSD.' if accepted else 'Cancelling before authentication…')
-        self.append_detail('Password submitted through private pipe; waiting for operation result.' if accepted else 'Password input cancelled before authentication.')
+        if not self.live_busy or self.action not in ('unlock', *self.password_buttons):
+            self.runner.provide_password(None)
+            return
+        if self.prompt_dialog is None:
+            dialog = self.prompt_dialog = PasswordDialog(self, self.action, self.devices.currentText())
+            accepted = dialog.exec()
+            if dialog is not self.prompt_dialog:  # worker exited while the dialog was open
+                return
+            if not accepted:
+                self.clear_prompt()
+                self.runner.provide_password(None)
+                return
+        value = self.prompt_dialog.take(self.runner.prompt)
+        if value is None or not self.prompt_dialog.inputs:
+            self.clear_prompt()
+        self.runner.provide_password(value)
+        self.message.setText(tr('Waiting for the SSD. Do not disconnect it.',
+                                'SSD 응답을 기다리고 있습니다. 연결을 유지하세요.'))
 
     def refresh_devices(self):
         if self.live_busy:
             return
-        if self.log_viewer is not None:
-            self.log_viewer.close()
-        self.selected = None
-        self.heading.setText('Refreshing device list')
-        self.details.setText('Host-only enumeration')
+        self.devices.blockSignals(True)
+        self.devices.clear()
+        self.devices.blockSignals(False)
+        self.candidates = []
+        self.select_device()
         self.run('list')
 
-    def select_device(self):
+    def select_device(self, *_):
         self.runner.end_session()
         if self.log_viewer is not None:
             self.log_viewer.close()
-        row = self.devices.currentRow()
+        row = self.devices.currentIndex()
         self.selected = self.candidates[row] if 0 <= row < len(self.candidates) else None
+        self.devices.setToolTip(self.devices.currentText())
+        self.mode = self.locked = None
         self.unverified.setChecked(False)
-        self.heading.setText('Status not queried')
+        self.update_summary()
         if self.selected:
-            info = self.selected
-            self.details.setText(f"{info['model']} · {info['device']}\nSerial: {', '.join(info['serials'])}")
+            message = ''
+        elif self.candidates:
+            message = tr('Select a device by serial number.', '시리얼 번호를 확인하고 장치를 선택하세요.')
         else:
-            self.details.setText('No device selected')
+            message = tr('Connect a T7 and refresh devices.', 'T7을 연결한 후 장치를 새로고침하세요.')
+        self.message.setText(message)
         self.render()
-
-    def start(self):
-        if not self.live_ready:
-            return
-        if self.live_busy or not self.selected or not self.unlock.isEnabled():
-            return
-        self.heading.setText('Querying status')
-        self.run('status', self.selected['serials'][0], self.unverified.isChecked())
 
     def run(self, action, serial=None, allow=False):
         self.live_busy = True
-        self.message.setText('Waiting for system authorization and CLI response…' if action != 'list' else 'Reading host device list…')
-        self.append_detail('Requested ' + action + (' for serial ' + serial if serial else ''))
+        self.action = action
+        self.message.setText(tr('Reading device list…', '장치 목록 조회 중…') if action == 'list' else
+                             tr('Waiting for authorization and device response…', '관리자 인증과 장치 응답을 기다리는 중…'))
+        self.record(action, None)
         self.render()
         self.runner.authorization_seconds = self.authorization_seconds
         self.runner.start(action, serial, allow)
 
+    def record(self, action, report):
+        # Keep a snapshot. Unlock and refresh can change the selected inventory later.
+        pending = self.session and self.session[0]['report'] is None and self.session[0]['action'] == action
+        if not pending:
+            self.session.insert(0, dict(action=action, time=datetime.now().strftime('%H:%M:%S'),
+                                        device=self.devices.currentText(), report=None))
+            del self.session[100:]
+        self.session[0]['report'] = deepcopy(report)
+        if self.log_viewer is not None:
+            self.log_viewer.refresh_session()
+
+    def open_details_window(self):
+        self.open_logs()
+        self.log_viewer.sources.setCurrentIndex(0)
+
     def open_logs(self):
-        if self.live_busy or not self.selected:
-            return
         if self.log_viewer is None:
             self.log_viewer = LogViewer(self.request_logs, self)
             self.log_viewer.finished.connect(lambda _: setattr(self, 'log_viewer', None))
-            self.log_viewer.setStyleSheet(self.styleSheet())
+            self.log_viewer.apply_theme(self.is_dark)
+            self.log_viewer.set_busy(self.live_busy)
             self.log_viewer.show()
-            self.request_logs(None)
         else:
             self.log_viewer.raise_()
             self.log_viewer.activateWindow()
@@ -171,83 +162,150 @@ class LiveWindow(BaseWindow):
         if self.live_busy or not self.selected:
             return
         self.live_busy = True
+        self.log_request_view = self.log_viewer
         if self.log_viewer is not None:
-            self.log_viewer.notice.setText('Loading operation logs…')
-            self.log_viewer.days.setEnabled(False)
-            self.log_viewer.refresh_button.setEnabled(False)
+            self.log_viewer.loading()
         self.render()
         self.runner.authorization_seconds = self.authorization_seconds
         self.runner.start('logs', self.selected['serials'][0], False, day)
 
+    def describe_device(self, row, device):
+        model = device['model'].removeprefix('PSSD ')
+        size = amount(device.get('storage', {}).get('size'))
+        path, serial = device['device'], device['serials'][0]
+        title = f'{model}  ·  {path}  ·  {serial}'
+        self.devices.setItemText(row, title)
+        self.devices.setItemData(row, (model, size if size != '—' else '', path, serial))
+        self.devices.setItemData(row, title, Qt.ItemDataRole.ToolTipRole)
+
+    def show_list(self, values):
+        self.candidates = [v for v in values if isinstance(v, dict)
+            and isinstance(v.get('model'), str) and isinstance(v.get('device'), str)
+            and isinstance(v.get('serials'), list) and v['serials']
+            and all(isinstance(s, str) and s for s in v['serials'])] if isinstance(values, list) else []
+        self.devices.blockSignals(True)
+        self.devices.clear()
+        for row, v in enumerate(self.candidates):
+            self.devices.addItem(QIcon(drive_image(v['model'])), '')
+            self.describe_device(row, v)
+        self.devices.setCurrentIndex(0 if len(self.candidates) == 1 else -1)
+        self.devices.blockSignals(False)
+        self.select_device()
+
     def received(self, action, report):
         self.live_busy = False
+        self.action = None
+        self.clear_prompt()
         if action == 'logs':
-            if self.log_viewer is not None:
-                self.log_viewer.days.setEnabled(True)
-                self.log_viewer.refresh_button.setEnabled(True)
-                self.log_viewer.show_report(report)
+            viewer = self.log_request_view
+            self.log_request_view = None
+            if viewer is not None and viewer is self.log_viewer:
+                viewer.show_report(report)
             self.render()
             return
-        self.append_report(action, report)
+        self.record(action, report)
+        success = report.get('complete') is True
         if action == 'list':
-            values = report.get('candidates', [])
-            self.candidates = [v for v in values if isinstance(v, dict)
-                and isinstance(v.get('model'), str) and isinstance(v.get('device'), str)
-                and isinstance(v.get('serials'), list) and v['serials']
-                and all(isinstance(s, str) and s for s in v['serials'])] if isinstance(values, list) else []
-            self.devices.blockSignals(True)
-            self.devices.clear()
-            for v in self.candidates:
-                self.devices.addItem(f"{v['model']}\n{v['device']} · {v['serials'][0]}")
-            self.devices.blockSignals(False)
-            self.select_device()
-            if len(self.candidates) == 1:
-                self.devices.setCurrentRow(0)
-            if not self.candidates:
-                self.heading.setText('No supported device found')
-        elif report.get('complete') is True:
-            state = report.get('after', report.get('before', {}))
-            locked = state.get('locked') if isinstance(state, dict) else None
-            self.heading.setText('Locked (last observed)' if locked is True else 'Unlocked (last observed)' if locked is False else 'Unknown state')
+            self.show_list(report.get('candidates', []) if success else [])
+            if len(self.candidates) > 1 and self.isVisible():
+                self.devices.showPopup()
+        elif action == 'smart':
+            self.update_health(report.get('health', {}) if success else {})
+            self.message.clear()
         else:
-            self.heading.setText('Operation not completed')
-        if report.get('complete') is True:
-            if action == 'status':
-                self.message.setText('Status received. Discovery alone does not establish password-security mode.')
+            self.mode = self.locked = None
+            if success:
+                state = report.get('after') or report.get('before') or {}
+                if isinstance(state, dict) and type(state.get('locked')) is bool:
+                    self.locked = state['locked']
+                if self.locked is False:
+                    if action == 'change-password' and report.get('new_password_verified') is True:
+                        self.mode = 'enabled'
+                    elif action in ('protection', 'set-password', 'remove-password'):
+                        self.mode = report.get('password_security')
+                if action == 'unlock' and report.get('outcome') == 'unlocked':
+                    identity = report.get('identity_after')
+                    if identity and self.selected and self.selected['serials'][0] in identity['serials']:
+                        self.selected.update(identity)
+                    self.selected.pop('storage', None)
+                    self.describe_device(self.devices.currentIndex(), self.selected)
+                    self.devices.setToolTip(self.devices.currentText())
+                    self.update_summary()
+                    self.message.setText(tr('Unlocked. Refresh the list after mounting your data volume.',
+                                            '잠금 해제 완료. 데이터 볼륨을 마운트한 뒤 목록을 새로고침하세요.'))
+                else:
+                    self.message.setText(tr('Operation complete. States are last observations.',
+                                            '작업 완료 · 마지막으로 확인한 상태를 표시합니다.'))
+        if not success:
+            if report.get('error') in ('matching_T7_not_found', 'device_identity_or_generation_changed',
+                                       'ambiguous_serial_multiple_devices'):
+                self.mode = self.locked = None
+                self.update_health({})
+            if report.get('error') == 'smartctl_required':
+                message = tr('Install smartmontools to read SMART.', 'SMART 조회에는 smartmontools가 필요합니다.')
+            elif report.get('error') == 'smart_unavailable':
+                message = tr('SMART data unavailable over this connection.',
+                             '현재 연결에서 SMART 정보를 읽을 수 없습니다.')
             else:
-                self.message.setText('Host list updated. Select a device to query its status.' if action == 'list' else 'Unlock completed; partitions are shown in the details. No automatic mount.' if action == 'unlock' else 'Password operation completed. Review the verification results below.' if action in self.password_buttons else 'Status received. Discovery alone does not establish password-security mode.')
-        else:
-            cause, guidance, _ = failure_explanation(action, report)
-            self.message.setText(cause + '\n' + guidance)
+                cause, guidance, _ = failure_explanation(action, report)
+                message = cause + '\n' + guidance
+            self.message.setText(message)
         if report.get('result_save_error'):
-            self.message.setText(self.message.text() + '\nWarning: Log/result saving failed. Preserve Operation details; do not repeat a change just to save its result.')
+            self.message.setText(self.message.text() + '\n' +
+                tr('Log/result saving failed. Preserve details. Do not repeat a change just to save its result.',
+                   '기록 저장 실패. 작업 기록의 현재 세션에서 결과를 저장하세요. 저장을 위해 같은 변경을 반복하지 마세요.'))
         self.render()
 
     def render(self, *_):
-        if not getattr(self, 'live_ready', False):
-            return
         unknown = bool(self.selected and self.selected['model'] != 'PSSD T7 Shield')
         self.unverified.setVisible(unknown)
-        self.unverified.setEnabled(not self.live_busy)
-        self.unlock.setEnabled(bool(self.selected) and not self.live_busy and (not unknown or self.unverified.isChecked()))
-        self.real_unlock.setEnabled(self.unlock.isEnabled())
-        for button in self.password_buttons.values():
-            button.setEnabled(self.real_unlock.isEnabled())
-        for control in (self.devices, self.reset_button):
+        ready = bool(self.selected) and not self.live_busy and (not unknown or self.unverified.isChecked())
+        for control in (self.devices, self.reset_button, self.settings_button, self.unverified):
             control.setEnabled(not self.live_busy)
-        self.settings_button.setEnabled(not self.live_busy)
-        self.logs_button.setEnabled(bool(self.selected) and not self.live_busy)
-        self.progress.setRange(0, 0 if self.live_busy else 1)
-        if not self.live_busy:
-            self.progress.setValue(0)
+        if self.log_viewer is not None:
+            self.log_viewer.set_busy(self.live_busy)
+        self.smart_button.setEnabled(ready)
+        self.smart_details.setEnabled(bool(self.health) and not self.live_busy)
+        self.unlock.setEnabled(ready)
+        self.real_unlock.setEnabled(ready and self.locked is not False)
+        self.real_unlock.setVisible(self.locked is not False)
+        self.progress.setVisible(self.live_busy)
+        self.lock_hint.setVisible(self.locked is True)
+        self.mount_state.setVisible(self.locked is not True)
+        for control in (self.capacity, self.space, self.free):
+            control.setVisible(self.locked is not True)
+        self.heading.setText({True: tr('Locked · last observed', '잠김 · 마지막 확인'),
+                              False: tr('Unlocked · last observed', '잠금 해제됨 · 마지막 확인'),
+                              None: tr('Lock status unknown', '잠금 상태 미확인')}[self.locked])
+        on = self.mode == 'enabled'
+        off = self.mode == 'disabled'
+        check = not (on or off) and self.locked is not True
+        self.protection.setVisible(check)
+        self.protection.setEnabled(ready and check)
+        self.change_row.setVisible(on)
+        for key, control in self.password_buttons.items():
+            applicable = off if key == 'set-password' else on
+            control.setVisible(applicable)
+            control.setEnabled(ready and applicable)
+        self.protection_title.setText(tr('Password protection', '비밀번호 보호'))
+        self.protection_tag.setText(tr('On', '켜짐') if on else tr('Off', '꺼짐') if off else tr('Unconfirmed', '미확인'))
+        self.protection_tag.setObjectName('on' if on else 'badge')
+        self.protection_tag.style().polish(self.protection_tag)
+        if self.locked is True:
+            note = tr('Unlock this SSD to manage protection.', '비밀번호를 관리하려면 잠금을 해제하세요.')
+        elif on:
+            note = tr('Reconnecting requires your password.', '다시 연결할 때 비밀번호가 필요합니다.')
+        elif off:
+            note = tr('Files are accessible without a password.', '비밀번호 없이 파일을 열 수 있습니다.')
+        else:
+            note = tr('Check protection before changing it.', '비밀번호 보호가 설정되어 있는지 먼저 확인하세요.')
+        self.protection_note.setText(note)
 
     def closeEvent(self, event):
         if self.live_busy:
-            self.statusBar().showMessage('Wait for the active query or cancel the system authorization dialog before closing.', 6000)
+            self.statusBar().showMessage('Wait for the active operation or cancel the authorization prompt.', 6000)
             event.ignore()
             return
-        if self._details_window is not None:
-            self._details_window.close()
         if self.log_viewer is not None:
             self.log_viewer.close()
         self.runner.end_session()

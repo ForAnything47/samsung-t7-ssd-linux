@@ -21,7 +21,7 @@ class Tests(unittest.TestCase):
             shutil.copytree(ROOT / 't7manager', installed / 't7manager',
                             ignore=shutil.ignore_patterns('__pycache__'))
             result = subprocess.run(
-                [sys.executable, '-B', '-I', str(installed / 't7.py'), '--help'],
+                [sys.executable, '-B', '-I', str(installed / 't7.py'), '--lang', 'en', '--help'],
                 cwd=tmp, capture_output=True, text=True, check=True,
             )
             self.assertIn('one hidden SSD password entry', result.stdout)

@@ -13,12 +13,12 @@ from PySide6.QtCore import QObject, QProcess, Signal
 CLI = Path(__file__).resolve().parents[1] / 't7.py'
 LIMIT = 1024 * 1024
 PASSWORD_ACTIONS = ('unlock', 'change-password', 'set-password', 'remove-password')
-WORKER_ACTIONS = ('status', 'logs') + PASSWORD_ACTIONS
+WORKER_ACTIONS = ('status', 'logs', 'smart', 'protection') + PASSWORD_ACTIONS
 
 
 def command(action, serial=None, allow_unverified=False, session_seconds=0, log_day=None):
     if action == 'list':
-        return sys.executable, ['-I', str(CLI), 'list', '--json', '--lang', 'en']
+        return sys.executable, ['-I', str(Path(__file__).with_name('inventory.py'))]
     if action not in WORKER_ACTIONS or not isinstance(serial, str) or not serial or '\0' in serial:
         raise ValueError('Unsupported action or missing serial')
     pkexec = shutil.which('pkexec')
