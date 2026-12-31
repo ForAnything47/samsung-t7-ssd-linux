@@ -1,6 +1,6 @@
-from t7manager import device as device_api
-from t7manager import records
-from t7manager import safety
+from t7manager.core import device as device_api
+from t7manager.storage import records
+from t7manager.core import safety
 from t7manager.cli import main as cli
 from t7manager.operations import unlock as unlock_ops
 import json
@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from t7manager.errors import Stop
-from t7manager.device import device_serials
+from t7manager.core.device import device_serials
 from tests.helpers.device import FakeHost, MountedHost, MOUNT, NEW, INFO, SECRET
 
 
@@ -164,7 +164,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(device_serials(node), [])
 
     def test_default_dry_run(self):
-        with patch('t7manager.device.list_devices', return_value=[INFO]), patch('t7manager.device.select', return_value=INFO), patch('t7manager.safety.usage_snapshot', return_value={'idle': True}), patch('t7manager.safety.local_output', return_value='/dev/nvme0n1p9'), patch('t7manager.operations.unlock.execute_unlock') as run, patch('builtins.print'):
+        with patch('t7manager.core.device.list_devices', return_value=[INFO]), patch('t7manager.core.device.select', return_value=INFO), patch('t7manager.core.safety.usage_snapshot', return_value={'idle': True}), patch('t7manager.core.safety.local_output', return_value='/dev/nvme0n1p9'), patch('t7manager.operations.unlock.execute_unlock') as run, patch('builtins.print'):
             self.assertEqual(cli.main(['--json']), 0)
             run.assert_not_called()
 
@@ -177,7 +177,7 @@ class ScannerTests(unittest.TestCase):
                 p = root / name / 'device'
                 p.mkdir(parents=True)
                 (p / 'model').write_text('PSSD T7 Shield')
-            with patch('t7manager.device.Path', side_effect=lambda x: root if x == '/sys/class/block' else Path(x)), patch('t7manager.device.identity', return_value=INFO):
+            with patch('t7manager.core.device.Path', side_effect=lambda x: root if x == '/sys/class/block' else Path(x)), patch('t7manager.core.device.identity', return_value=INFO):
                 with self.assertRaises(Stop):
                     device_api.find_device('TEST')
 
@@ -187,7 +187,7 @@ class ScannerTests(unittest.TestCase):
             p = root / 'sdz/device'
             p.mkdir(parents=True)
             (p / 'model').write_text('PSSD T7 Shield')
-            with patch('t7manager.device.Path', side_effect=lambda x: root if x == '/sys/class/block' else Path(x)), patch('t7manager.device.identity', return_value=INFO):
+            with patch('t7manager.core.device.Path', side_effect=lambda x: root if x == '/sys/class/block' else Path(x)), patch('t7manager.core.device.identity', return_value=INFO):
                 self.assertEqual(device_api.find_device('TEST'), INFO)
                 self.assertIsNone(device_api.find_device('missing'))
 
@@ -242,7 +242,7 @@ class AutoUnmountTests(unittest.TestCase):
 
     def test_dry_run_plans_without_io(self):
         usage = MountedHost().usage('/dev/sdz')
-        with patch('t7manager.device.list_devices', return_value=[INFO]), patch('t7manager.device.select', return_value=INFO), patch('t7manager.safety.usage_snapshot', return_value=usage), patch('t7manager.safety.local_output', return_value='/dev/nvme0n1p9'), patch('t7manager.operations.unlock.execute_unlock') as run, patch('builtins.print') as output:
+        with patch('t7manager.core.device.list_devices', return_value=[INFO]), patch('t7manager.core.device.select', return_value=INFO), patch('t7manager.core.safety.usage_snapshot', return_value=usage), patch('t7manager.core.safety.local_output', return_value='/dev/nvme0n1p9'), patch('t7manager.operations.unlock.execute_unlock') as run, patch('builtins.print') as output:
             self.assertEqual(cli.main(['--json']), 0)
             run.assert_not_called()
             data = json.loads(output.call_args[0][0])
@@ -260,28 +260,28 @@ class AutoUnmountTests(unittest.TestCase):
 class GeneralHostTests(unittest.TestCase):
 
     def test_automatic_selection_requires_unique_serial(self):
-        with patch('t7manager.device.list_devices', return_value=[INFO]):
+        with patch('t7manager.core.device.list_devices', return_value=[INFO]):
             self.assertEqual(device_api.select(None, lambda serial: INFO if serial == 'TEST' else None), INFO)
         for candidates in ([], [INFO, NEW], [{**INFO, 'serials': []}]):
-            with patch('t7manager.device.list_devices', return_value=candidates):
+            with patch('t7manager.core.device.list_devices', return_value=candidates):
                 with self.assertRaises(Stop):
                     device_api.select(None, lambda _: INFO)
 
     def test_list_and_ambiguous_selection_never_execute(self):
         for args, candidates, expected in [(['--list'], [INFO], 0), ([], [INFO, NEW], 0), (['unlock', '--json'], [INFO, NEW], 1), (['--execute'], [INFO, NEW], 1)]:
-            with patch('t7manager.device.list_devices', return_value=candidates), patch('t7manager.operations.unlock.execute_unlock') as execute, patch('t7manager.safety.local_output') as output, patch('builtins.print'):
+            with patch('t7manager.core.device.list_devices', return_value=candidates), patch('t7manager.operations.unlock.execute_unlock') as execute, patch('t7manager.core.safety.local_output') as output, patch('builtins.print'):
                 self.assertEqual(cli.main(args), expected)
                 execute.assert_not_called()
                 output.assert_not_called()
 
     def test_explicit_serial_preserved(self):
-        with patch('t7manager.device.list_devices', return_value=[INFO, {**NEW, 'serials': ['OTHER']}]), patch('t7manager.safety.usage_snapshot', return_value={'idle': True}), patch('t7manager.safety.local_output', return_value='/dev/other'), patch('t7manager.operations.unlock.execute_unlock') as execute, patch('builtins.print') as output:
+        with patch('t7manager.core.device.list_devices', return_value=[INFO, {**NEW, 'serials': ['OTHER']}]), patch('t7manager.core.safety.usage_snapshot', return_value={'idle': True}), patch('t7manager.core.safety.local_output', return_value='/dev/other'), patch('t7manager.operations.unlock.execute_unlock') as execute, patch('builtins.print') as output:
             self.assertEqual(cli.main(['--serial', 'TEST', '--json']), 0)
             self.assertEqual(json.loads(output.call_args[0][0])['identity'], INFO)
             execute.assert_not_called()
 
     def test_block_ancestry_partition_stack_and_unknown(self):
-        from t7manager.safety import backing_disks
+        from t7manager.core.safety import backing_disks
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             links = root / 'links'
@@ -311,7 +311,7 @@ class GeneralHostTests(unittest.TestCase):
                 backing_disks('253:0', links)
 
     def test_output_target_network_unknown_and_separate_disk(self):
-        from t7manager.safety import local_output
+        from t7manager.core.safety import local_output
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = root / 'target'
@@ -321,7 +321,7 @@ class GeneralHostTests(unittest.TestCase):
             info = {**INFO, 'sysfs': str(target)}
             for fstype, disks, allowed in [('ext4', {str(other)}, True), ('ext4', {str(target)}, False), ('xfs', {str(other), str(target)}, False), ('nfs', {str(other)}, False), ('overlay', {str(other)}, False)]:
                 result = subprocess.CompletedProcess([], 0, json.dumps({'filesystems': [{'source': '/dev/mapper/data', 'fstype': fstype, 'maj:min': '253:0'}]}), '')
-                with patch('subprocess.run', return_value=result), patch('t7manager.safety.backing_disks', return_value=disks):
+                with patch('subprocess.run', return_value=result), patch('t7manager.core.safety.backing_disks', return_value=disks):
                     if allowed:
                         self.assertEqual(local_output(root / 'new/log', info), '/dev/mapper/data')
                     else:
@@ -329,7 +329,7 @@ class GeneralHostTests(unittest.TestCase):
                             local_output(root / 'new/log', info)
 
     def test_btrfs_checks_every_device_and_symlink_destination(self):
-        from t7manager.safety import local_output
+        from t7manager.core.safety import local_output
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = root / 'target'
@@ -344,7 +344,7 @@ class GeneralHostTests(unittest.TestCase):
             link = root / 'log'
             link.symlink_to(other, target_is_directory=True)
             result = subprocess.CompletedProcess([], 0, json.dumps({'filesystems': [{'source': '/dev/sdb1[/home]', 'fstype': 'btrfs', 'uuid': 'abc-123'}]}), '')
-            with patch('t7manager.safety.Path', side_effect=lambda path: root / 'btrfs' if path == '/sys/fs/btrfs' else Path(path)), patch('subprocess.run', return_value=result) as run, patch('t7manager.safety.backing_disks', side_effect=[{str(other)}, {str(target)}]) as backing:
+            with patch('t7manager.core.safety.Path', side_effect=lambda path: root / 'btrfs' if path == '/sys/fs/btrfs' else Path(path)), patch('subprocess.run', return_value=result) as run, patch('t7manager.core.safety.backing_disks', side_effect=[{str(other)}, {str(target)}]) as backing:
                 with self.assertRaises(Stop):
                     local_output(link / 'new', {**INFO, 'sysfs': str(target)})
                 self.assertEqual(backing.call_count, 2)

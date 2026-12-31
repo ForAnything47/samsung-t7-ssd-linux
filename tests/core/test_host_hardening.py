@@ -1,7 +1,7 @@
 """Host-only tests: never access a real SSD."""
-from t7manager import device as device_api
+from t7manager.core import device as device_api
 from t7manager import errors
-from t7manager import records
+from t7manager.storage import records
 import json
 import os
 import pathlib

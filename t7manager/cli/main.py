@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 import sys
 
-from t7manager import errors, records
+from t7manager import errors
+from t7manager.storage import records
 from t7manager.cli import commands, i18n, output, parser, selection
 from t7manager.services import execution
 

@@ -10,7 +10,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from t7manager import device, errors, health, inventory, paths, records, safety
+from t7manager import errors, paths
+from t7manager.core import device, health, inventory, safety
+from t7manager.storage import records
 from t7manager.cli import main as cli, output, parser, selection
 from t7manager.operations import password, security, unlock
 from tests.helpers.device import FakeHost, INFO, NEW, MountedHost
@@ -266,7 +268,7 @@ class Workflow(unittest.TestCase):
         self.assertNotIn('free', data['volumes'][0])
 
     def test_unprivileged_inventory_never_probes_swap(self):
-        from gui.inventory import inventory as gui_inventory
+        from t7manager.gui.inventory import inventory as gui_inventory
         disk = self.root / 'sdz'
         (disk / 'holders').mkdir(parents=True)
         (disk / 'size').write_text('4096')

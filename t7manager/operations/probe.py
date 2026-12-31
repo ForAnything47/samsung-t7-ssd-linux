@@ -3,7 +3,9 @@
 from dataclasses import asdict
 import subprocess
 
-from t7manager import device as device_api, errors, protocol, records, transport
+from t7manager import errors
+from t7manager.core import device as device_api, protocol, transport
+from t7manager.storage import records
 
 
 INQUIRY_CDB = bytes.fromhex("12 00 00 00 24 00")

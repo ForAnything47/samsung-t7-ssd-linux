@@ -7,14 +7,16 @@ t7.py                       CLI entry point
 t7_gui.py                   GUI entry point
 gui_worker.py               Privileged GUI worker with bounded session reuse
 t7manager/
-  protocol.py               TCG encoding, parsing and response validation
-  health.py                 Optional read-only NVMe health query
-  inventory.py              Shared mounted volume and USB link information
-  device.py                 Device identity and generation checks
-  safety.py                 Usage, mount and local output checks
-  transport.py              Device I/O, shared transfer execution and user input adapter
-  results.py                Initial operation result schema and factory
-  records.py                Atomic operation logs and per-device file lock
+  core/
+    protocol.py               TCG encoding, parsing and response validation
+    health.py                 Optional read-only NVMe health query
+    inventory.py              Shared mounted volume and USB link information
+    device.py                 Device identity and generation checks
+    safety.py                 Usage, mount and local output checks
+    transport.py              Device I/O, shared transfer execution and user input adapter
+  storage/
+    results.py                Initial operation result schema and factory
+    records.py                Atomic operation logs and per-device file lock
   paths.py                  Application-root path policy
   credentials.py            Hidden terminal input
   operations/
@@ -32,21 +34,21 @@ t7manager/
     commands.py             Host queries and terminal menus
     i18n.py                 English/Korean presentation
     output.py               Human and JSON results
-gui/
-  live.py                     Device selection and action dispatch
-  dashboard.py                Dashboard shell and tab coordination
-  tabs/                       Overview, SMART, device info and security views
-  dialogs/                    Password, SMART, activity and settings dialogs
-  widgets/                    Device picker, measurements and shared controls
-  assets/drives.svg           Device illustrations
-  formatting.py               Shared display units and SMART labels
-  inventory.py                Unprivileged device list helper
-  simulation/                 Dashboard preview and legacy demo
-  backend.py                  Privileged worker communication
-  base_window.py              Shared settings and text export
-  theme.py                    Themes and icons
-  details.py                  Human-readable result summaries
-  explanations.py             Human-readable failure explanations
+  gui/
+    live.py                     Device selection and action dispatch
+    dashboard.py                Dashboard shell and tab coordination
+    tabs/                       Overview, SMART, device info and security views
+    dialogs/                    Password, SMART, activity and settings dialogs
+    widgets/                    Device picker, measurements and shared controls
+    assets/drives.svg           Device illustrations
+    formatting.py               Shared display units and SMART labels
+    inventory.py                Unprivileged device list helper
+    simulation/                 Dashboard preview and legacy demo
+    backend.py                  Privileged worker communication
+    base_window.py              Shared settings and text export
+    theme.py                    Themes and icons
+    details.py                  Human-readable result summaries
+    explanations.py             Human-readable failure explanations
 ```
 
 ```mermaid

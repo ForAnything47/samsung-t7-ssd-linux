@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from t7manager import errors, paths, records
+from t7manager import errors, paths
+from t7manager.storage import records
 import gui_worker
 
 

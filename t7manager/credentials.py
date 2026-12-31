@@ -6,7 +6,8 @@ import getpass
 import sys
 import warnings
 
-from t7manager import errors, protocol
+from t7manager import errors
+from t7manager.core import protocol
 from t7manager.cli import i18n
 
 

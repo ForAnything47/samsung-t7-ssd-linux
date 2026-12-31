@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from t7manager import errors, records
+from t7manager import errors
+from t7manager.storage import records
 from t7manager.operations import unlock as unlock_ops
 from tests.helpers.device import FakeHost, INFO, SECRET
 

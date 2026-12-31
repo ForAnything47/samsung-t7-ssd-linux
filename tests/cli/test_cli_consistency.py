@@ -1,7 +1,7 @@
 """Presentation contracts, with all device operations mocked out."""
-from t7manager import device as device_api
+from t7manager.core import device as device_api
 from t7manager import paths
-from t7manager import safety
+from t7manager.core import safety
 from t7manager.cli import main as cli
 from t7manager.cli import output
 from t7manager.operations import password as password_ops

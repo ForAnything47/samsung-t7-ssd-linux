@@ -1,6 +1,6 @@
-from t7manager import device as device_api
+from t7manager.core import device as device_api
 from t7manager import paths
-from t7manager import safety
+from t7manager.core import safety
 from t7manager.cli import main as cli
 from t7manager.operations import probe as probe_ops
 from t7manager.operations import unlock as unlock_ops

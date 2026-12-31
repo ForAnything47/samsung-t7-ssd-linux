@@ -8,8 +8,10 @@ import tempfile
 import time
 import unittest
 from unittest.mock import Mock, patch
-from t7manager import records, transport, errors
-from t7manager.results import new_operation_result
+from t7manager import errors
+from t7manager.core import transport
+from t7manager.storage import records
+from t7manager.storage.results import new_operation_result
 
 
 class Contracts(unittest.TestCase):

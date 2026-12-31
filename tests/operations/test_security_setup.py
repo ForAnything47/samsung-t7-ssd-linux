@@ -1,10 +1,10 @@
 """Synthetic stateful SSD and fault injection; never accesses a real device."""
-from t7manager import device as device_api
+from t7manager.core import device as device_api
 from t7manager import errors
 from t7manager import paths
-from t7manager import protocol
-from t7manager import records
-from t7manager import safety
+from t7manager.core import protocol
+from t7manager.storage import records
+from t7manager.core import safety
 from t7manager.cli import main as cli
 from t7manager.operations import security as security_ops
 from t7manager.operations import unlock as unlock_ops

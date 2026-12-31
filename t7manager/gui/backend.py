@@ -1,4 +1,4 @@
-"""Asynchronous CLI adapter with optional bounded, same-device worker reuse.
+"""Asynchronous worker adapter with optional bounded, same-device worker reuse.
 
 No shell or automatic retries. Unlock credentials use a private stdin pipe. pkexec
 owns the administrator prompt; the GUI remains an ordinary-user process.
@@ -10,7 +10,9 @@ import time
 from pathlib import Path
 from PySide6.QtCore import QObject, QProcess, Signal
 
-CLI = Path(__file__).resolve().parents[1] / 't7.py'
+from t7manager.paths import BASE
+
+WORKER = BASE / 'gui_worker.py'
 LIMIT = 1024 * 1024
 PASSWORD_ACTIONS = ('unlock', 'change-password', 'set-password', 'remove-password')
 WORKER_ACTIONS = ('status', 'logs', 'smart', 'protection') + PASSWORD_ACTIONS
@@ -24,7 +26,7 @@ def command(action, serial=None, allow_unverified=False, session_seconds=0, log_
     pkexec = shutil.which('pkexec')
     if not pkexec:
         raise ValueError('pkexec is unavailable. Install polkit and run a desktop authentication agent.')
-    args = ['/usr/bin/python3', '-I', str(CLI.with_name('gui_worker.py')),
+    args = ['/usr/bin/python3', '-I', str(WORKER),
             '--action=' + action, '--serial=' + serial]
     if session_seconds:
         if session_seconds not in (60, 300, 900):
@@ -99,7 +101,7 @@ class CliRunner(QObject):
         except ValueError as exc:
             self.deliver({'complete': False, 'error': str(exc), 'error_stage': 'launch'})
             return
-        self.process.setWorkingDirectory(str(CLI.parent))
+        self.process.setWorkingDirectory(str(BASE))
         self.process.start(program, args)
 
     def read_output(self):

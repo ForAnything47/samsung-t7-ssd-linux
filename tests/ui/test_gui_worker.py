@@ -3,7 +3,8 @@ import io
 import unittest
 from unittest.mock import patch
 import gui_worker as worker
-from t7manager import errors, transport
+from t7manager import errors
+from t7manager.core import transport
 
 
 class Input:

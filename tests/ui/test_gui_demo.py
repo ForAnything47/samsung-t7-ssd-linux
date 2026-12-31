@@ -1,7 +1,7 @@
 """Mock GUI checks. Qt-specific checks skip when the optional extra is absent."""
 import os
 import unittest
-from gui.simulation.model import DEVICES, SCENARIOS, DemoModel
+from t7manager.gui.simulation.model import DEVICES, SCENARIOS, DemoModel
 
 
 class ModelTests(unittest.TestCase):
@@ -42,8 +42,10 @@ class ModelTests(unittest.TestCase):
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 try:
     from PySide6.QtWidgets import QApplication
-    from gui.simulation.window import Window
-except ModuleNotFoundError:
+    from t7manager.gui.simulation.window import Window
+except ModuleNotFoundError as exc:
+    if exc.name != 'PySide6':
+        raise
     QApplication = None
 
 
@@ -55,8 +57,8 @@ class WidgetTests(unittest.TestCase):
 
     def setUp(self):
         from unittest.mock import patch
-        self.pref_load = patch('gui.dialogs.preferences.load', return_value=('light', 0))
-        self.pref_save = patch('gui.dialogs.preferences.save', return_value=True)
+        self.pref_load = patch('t7manager.gui.dialogs.preferences.load', return_value=('light', 0))
+        self.pref_save = patch('t7manager.gui.dialogs.preferences.save', return_value=True)
         self.pref_load.start()
         self.pref_save.start()
         self.addCleanup(self.pref_load.stop)
@@ -94,12 +96,12 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(self.app.clipboard().text(), text)
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "details.txt"
-            with patch("gui.base_window.QFileDialog.getSaveFileName", return_value=(str(target), "")):
+            with patch("t7manager.gui.base_window.QFileDialog.getSaveFileName", return_value=(str(target), "")):
                 window.save_detail_text()
             self.assertEqual(target.read_text(), text)
             pending = Path(folder) / "pending.json"
             pending.write_text("original")
-            with patch("gui.base_window.QFileDialog.getSaveFileName", return_value=(str(pending), "")):
+            with patch("t7manager.gui.base_window.QFileDialog.getSaveFileName", return_value=(str(pending), "")):
                 window.save_detail_text()
             self.assertEqual(pending.read_text(), "original")
 
@@ -179,7 +181,7 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(self.app.clipboard().text(), details.editor.toPlainText())
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "details.txt"
-            with patch("gui.base_window.QFileDialog.getSaveFileName", return_value=(str(target), "")):
+            with patch("t7manager.gui.base_window.QFileDialog.getSaveFileName", return_value=(str(target), "")):
                 details.save_text()
             self.assertEqual(target.read_text(), details.editor.toPlainText())
         details.close()

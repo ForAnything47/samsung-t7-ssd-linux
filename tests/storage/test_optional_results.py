@@ -1,7 +1,7 @@
-from t7manager import device as device_api
+from t7manager.core import device as device_api
 from t7manager import paths
-from t7manager import records
-from t7manager import safety
+from t7manager.storage import records
+from t7manager.core import safety
 from t7manager.cli import main as cli
 from t7manager.cli import output
 from t7manager.operations import probe as probe_ops
@@ -135,7 +135,7 @@ class Tests(unittest.TestCase):
             for key in ('discovery', 'inquiry', 'features', 'classification', 'unlock_compatibility_proven'):
                 self.assertEqual(saved[key], result[key])
             self.assertNotIn('stderr', json.dumps(saved))
-            from gui.details import summary
+            from t7manager.gui.details import summary
             text = summary('probe', saved)
             self.assertIn('Last observed lock state:', text)
             self.assertIn(saved['classification'], text)

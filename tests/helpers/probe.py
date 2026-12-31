@@ -1,5 +1,5 @@
 """Synthetic probe fixtures shared by offline tests."""
-from t7manager import protocol
+from t7manager.core import protocol
 import subprocess
 
 from tests.helpers.device import FakeHost, START, LOCKED

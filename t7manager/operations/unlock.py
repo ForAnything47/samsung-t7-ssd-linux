@@ -1,10 +1,12 @@
 """Unlock/status state machine, including guarded unmount and one Relink."""
 
-from t7manager.results import new_operation_result
+from t7manager.storage.results import new_operation_result
 
 import subprocess
 
-from t7manager import errors, protocol, records, safety, transport
+from t7manager import errors
+from t7manager.core import protocol, safety, transport
+from t7manager.storage import records
 
 
 # Keep transport ordering explicit: Discovery, anonymous status, authentication,

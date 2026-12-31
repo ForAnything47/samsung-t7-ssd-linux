@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from t7manager import errors, health
+from t7manager import errors
+from t7manager.core import health
 
 
 class HealthTests(unittest.TestCase):

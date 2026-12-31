@@ -42,8 +42,10 @@ class SessionTests(unittest.TestCase):
 
 try:
     from PySide6.QtCore import QSettings
-    from gui.dialogs import preferences
-except ModuleNotFoundError:
+    from t7manager.gui.dialogs import preferences
+except ModuleNotFoundError as exc:
+    if exc.name != 'PySide6':
+        raise
     QSettings = None
 
 
@@ -117,7 +119,7 @@ raise SystemExit(worker.main())
 class SettingsDialogTests(unittest.TestCase):
     def test_apply_save_cancel_and_popup_style(self):
         from PySide6.QtWidgets import QApplication, QDialogButtonBox, QDialog, QStyle
-        from gui.dialogs.preferences import SettingsDialog
+        from t7manager.gui.dialogs.preferences import SettingsDialog
         app = QApplication.instance() or QApplication([])
         changes = []
         dialog = SettingsDialog(None, 'light', 0, lambda *values: changes.append(values))
@@ -148,7 +150,7 @@ class SettingsDialogTests(unittest.TestCase):
 
     def test_failed_save_does_not_apply_or_close(self):
         from PySide6.QtWidgets import QApplication
-        from gui.dialogs.preferences import SettingsDialog
+        from t7manager.gui.dialogs.preferences import SettingsDialog
         app = QApplication.instance() or QApplication([])
         changes = []
         dialog = SettingsDialog(None, 'light', 0, lambda *values: changes.append(values))
