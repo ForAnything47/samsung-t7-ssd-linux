@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from t7manager.device import is_t7_family
+from t7manager.core.device import is_t7_family
 from tests.helpers.compatibility import Host, INFO, RAW
 
 
@@ -67,13 +67,13 @@ class Tests(unittest.TestCase):
 
     def test_dry_run_and_list_do_not_collect(self):
         for args in ([], ['--list']):
-            with patch('t7manager.device.list_devices', return_value=[INFO]), patch('t7manager.safety.local_output'), patch('t7manager.safety.usage_snapshot', return_value={'idle': True}), patch('t7manager.operations.probe.collect') as collect, patch('builtins.print'):
+            with patch('t7manager.core.device.list_devices', return_value=[INFO]), patch('t7manager.core.safety.local_output'), patch('t7manager.core.safety.usage_snapshot', return_value={'idle': True}), patch('t7manager.operations.probe.collect') as collect, patch('builtins.print'):
                 self.assertEqual(cli.main(['list'] if '--list' in args else ['probe', *args]), 0)
                 collect.assert_not_called()
 
     def test_ambiguous_candidates_and_busy_never_collect(self):
         for devices, usage in [([INFO, INFO], {'idle': True}), ([INFO], {'idle': False})]:
-            with patch('t7manager.device.list_devices', return_value=devices), patch('t7manager.safety.local_output'), patch('t7manager.safety.usage_snapshot', return_value=usage), patch('t7manager.operations.probe.collect') as collect, patch('builtins.print'):
+            with patch('t7manager.core.device.list_devices', return_value=devices), patch('t7manager.core.safety.local_output'), patch('t7manager.core.safety.usage_snapshot', return_value=usage), patch('t7manager.operations.probe.collect') as collect, patch('builtins.print'):
                 self.assertEqual(cli.main(['probe', '--execute']), 1)
                 collect.assert_not_called()
 if __name__ == '__main__':

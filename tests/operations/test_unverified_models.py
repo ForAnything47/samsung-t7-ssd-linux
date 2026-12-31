@@ -1,9 +1,9 @@
 """Explicit model opt-in without relaxing transport or host safety checks."""
-from t7manager import device as device_api
+from t7manager.core import device as device_api
 from t7manager import paths
-from t7manager import records
-from t7manager import safety
-from t7manager import transport
+from t7manager.storage import records
+from t7manager.core import safety
+from t7manager.core import transport
 from t7manager.cli import main as cli
 from t7manager.operations import security as security_ops
 from t7manager.operations import unlock as unlock_ops

@@ -1,6 +1,6 @@
 from t7manager import errors
-from t7manager import protocol
-from t7manager import records
+from t7manager.core import protocol
+from t7manager.storage import records
 from t7manager.operations import password as password_ops
 import json
 import tempfile

@@ -22,7 +22,7 @@ def main():
     except ModuleNotFoundError as exc:
         if exc.name != "PySide6":
             raise
-        print("GUI dependency missing. Install requirements-gui.txt in a virtual environment.", file=sys.stderr)
+        print("GUI dependency missing. Install requirements-t7manager.gui.txt in a virtual environment.", file=sys.stderr)
         return 1
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if args.lang:
@@ -30,13 +30,13 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("T7 SSD Password Manager")
     if args.preview:
-        from gui.simulation.preview import preview_window
+        from t7manager.gui.simulation.preview import preview_window
         window = preview_window()
     elif args.demo:
-        from gui.simulation.window import Window
+        from t7manager.gui.simulation.window import Window
         window = Window()
     else:
-        from gui.live import LiveWindow
+        from t7manager.gui.live import LiveWindow
         window = LiveWindow()
     # Destroy the native widget tree on an accepted close while Qt still
     # owns its event loop, before PySide starts interpreter cleanup.

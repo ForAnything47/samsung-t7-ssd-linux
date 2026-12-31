@@ -3,7 +3,9 @@ import json
 from pathlib import Path
 import subprocess
 
-from . import device, errors, paths, records, safety
+from t7manager import errors, paths
+from t7manager.core import device, safety
+from t7manager.storage import records
 
 
 def parse_health(data):

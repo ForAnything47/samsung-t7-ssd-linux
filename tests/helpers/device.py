@@ -4,9 +4,9 @@ from pathlib import Path
 import subprocess
 
 from t7manager.errors import Stop
-from t7manager.protocol import frame
-from t7manager.protocol import byte_atom
-from t7manager.protocol import uint
+from t7manager.core.protocol import frame
+from t7manager.core.protocol import byte_atom
+from t7manager.core.protocol import uint
 
 
 SECRET = b'FakeOnly!9'

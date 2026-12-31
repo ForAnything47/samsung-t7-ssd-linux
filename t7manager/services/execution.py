@@ -7,7 +7,9 @@ import resource
 import shutil
 import uuid
 
-from t7manager import device as device_api, errors, health, paths, records, safety, transport
+from t7manager import errors, paths
+from t7manager.core import device as device_api, health, safety, transport
+from t7manager.storage import records
 from t7manager.operations import password as password_ops, probe as probe_ops, security as security_ops, unlock as unlock_ops
 from . import selection
 

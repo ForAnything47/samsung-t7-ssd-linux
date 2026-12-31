@@ -4,7 +4,9 @@ import os
 import shutil
 import sys
 
-from t7manager import device, errors, inventory, records
+from t7manager import errors
+from t7manager.core import device, inventory
+from t7manager.storage import records
 from t7manager.services import selection as devices
 from . import i18n, selection
 

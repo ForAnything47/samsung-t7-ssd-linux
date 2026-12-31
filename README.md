@@ -99,7 +99,7 @@ Use `--lang en` or `--lang ko` for messages and prompts; otherwise the locale se
 the language. JSON keys and technical error codes remain stable.
 
 The entry point is `t7.py`; implementation lives in `t7manager/`, and the GUI lives in
-`gui/`. See [architecture](docs/ARCHITECTURE.md) and [changelog](CHANGELOG.md).
+`t7manager/gui/`. See [architecture](docs/ARCHITECTURE.md) and [changelog](CHANGELOG.md).
 
 Offline verification:
 

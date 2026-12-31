@@ -2,7 +2,8 @@
 import hashlib
 import json
 
-from t7manager import device, errors
+from t7manager import errors
+from t7manager.core import device
 
 
 def signature(devices):

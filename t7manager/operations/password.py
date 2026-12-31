@@ -1,8 +1,10 @@
 """Password-change transaction and candidate-password verification."""
 
-from t7manager.results import new_operation_result
+from t7manager.storage.results import new_operation_result
 
-from t7manager import credentials as password_input, device as device_api, errors, protocol, records, transport
+from t7manager import credentials as password_input, errors
+from t7manager.core import device as device_api, protocol, transport
+from t7manager.storage import records
 
 
 # Collect inputs before authentication; log every potentially open session.

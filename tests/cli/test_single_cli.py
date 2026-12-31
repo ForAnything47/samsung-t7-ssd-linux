@@ -1,5 +1,6 @@
 """CLI entry point and relocatable source distribution contract."""
 import ast
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,8 +48,17 @@ with patch('subprocess.run', side_effect=AssertionError('unexpected command')), 
      patch('getpass.getpass', side_effect=AssertionError('unexpected prompt')), \
      patch('pathlib.Path.mkdir', side_effect=AssertionError('unexpected directory')), \
      patch('pathlib.Path.write_text', side_effect=AssertionError('unexpected write')):
-    for module in pkgutil.walk_packages(t7manager.__path__, 't7manager.'):
-        importlib.import_module(module.name)
+    def check_package(package):
+        for module in pkgutil.iter_modules(package.__path__, package.__name__ + '.'):
+            if module.name == 't7manager.gui':
+                continue  # Qt is an optional dependency.
+            loaded = importlib.import_module(module.name)
+            if module.ispkg:
+                check_package(loaded)
+    check_package(t7manager)
+    import gui_worker
+    import t7manager.gui.inventory
+    assert 't7manager.gui.live' not in sys.modules
 assert not any(name.startswith('PySide6') for name in sys.modules)
 """
         subprocess.run([sys.executable, '-B', '-c', script], cwd=ROOT,
@@ -67,6 +77,22 @@ assert not any(name.startswith('PySide6') for name in sys.modules)
             )
             self.assertIn('--serial', result.stdout)
             self.assertFalse((installed / 'state').exists())
+
+    def test_relocated_inventory_uses_colocated_core(self):
+        # Run the inventory launcher in isolated mode with a stub enumerator.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'app'
+            package = root / 't7manager'
+            shutil.copytree(ROOT / 't7manager', package,
+                            ignore=shutil.ignore_patterns('__pycache__'))
+            (package / 'core/device.py').write_text(
+                'def list_devices(*, family): return []\n')
+            script = package / 'gui/inventory.py'
+            result = subprocess.run([sys.executable, '-B', '-I', script],
+                                    cwd=folder, capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(result.stdout), {
+                'action': 'list', 'complete': True, 'candidates': [], 'device_commands_sent': False})
+            self.assertFalse((root / 'state').exists())
 
     def test_relock_is_unavailable(self):
         with patch.object(cli, 'diagnostic_cli') as diagnostic, patch('builtins.print'):

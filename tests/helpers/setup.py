@@ -1,5 +1,5 @@
 """Synthetic stateful SSD and fault injection; never accesses a real device."""
-from t7manager import protocol
+from t7manager.core import protocol
 
 import subprocess
 

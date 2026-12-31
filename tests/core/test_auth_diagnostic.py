@@ -1,4 +1,4 @@
-from t7manager import protocol
+from t7manager.core import protocol
 from t7manager.cli import i18n
 from t7manager.cli import output
 from t7manager.operations import unlock as unlock_ops

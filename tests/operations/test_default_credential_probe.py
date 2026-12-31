@@ -1,4 +1,4 @@
-from t7manager import protocol
+from t7manager.core import protocol
 from t7manager.operations import probe as probe_ops
 import json
 from pathlib import Path

@@ -1,7 +1,7 @@
 """Evidence-sensitive summaries; no Qt or device access required."""
 import unittest
-from gui.details import summary
-from gui.explanations import failure_explanation
+from t7manager.gui.details import summary
+from t7manager.gui.explanations import failure_explanation
 
 
 class ExplanationTests(unittest.TestCase):

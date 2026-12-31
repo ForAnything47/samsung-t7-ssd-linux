@@ -5,7 +5,8 @@ Fake adapters exercise the same flows without touching a device."""
 
 import subprocess
 
-from t7manager import credentials as password_input, device as device_api, safety
+from t7manager import credentials as password_input
+from t7manager.core import device as device_api, safety
 
 
 class Host:

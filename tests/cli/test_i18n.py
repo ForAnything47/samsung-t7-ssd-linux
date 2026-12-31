@@ -1,8 +1,8 @@
 """Language selection must change presentation, never protocol decisions."""
 from t7manager import credentials as password_input
-from t7manager import device as device_api
+from t7manager.core import device as device_api
 from t7manager import paths
-from t7manager import safety
+from t7manager.core import safety
 from t7manager.cli import i18n
 from t7manager.cli import main as cli
 from t7manager.operations import unlock as unlock_ops

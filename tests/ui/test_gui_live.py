@@ -6,10 +6,12 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 try:
     from PySide6.QtCore import QObject, Signal
     from PySide6.QtWidgets import QApplication
-    from gui.backend import command
-    from gui.dashboard import tr
-    from gui.live import LiveWindow
-except ModuleNotFoundError:
+    from t7manager.gui.backend import command
+    from t7manager.gui.dashboard import tr
+    from t7manager.gui.live import LiveWindow
+except ModuleNotFoundError as exc:
+    if exc.name != 'PySide6':
+        raise
     QApplication = None
 
 if QApplication:
@@ -33,8 +35,8 @@ class LiveTests(unittest.TestCase):
 
     def setUp(self):
         from unittest.mock import patch
-        self.pref_load = patch('gui.dialogs.preferences.load', return_value=('light', 0))
-        self.pref_save = patch('gui.dialogs.preferences.save', return_value=True)
+        self.pref_load = patch('t7manager.gui.dialogs.preferences.load', return_value=('light', 0))
+        self.pref_save = patch('t7manager.gui.dialogs.preferences.save', return_value=True)
         self.pref_load.start()
         self.pref_save.start()
         self.addCleanup(self.pref_load.stop)
@@ -61,8 +63,8 @@ class LiveTests(unittest.TestCase):
                                                    'password_security': mode})
 
     def test_live_window_has_no_demo_runtime(self):
-        from gui.base_window import BaseWindow
-        from gui.simulation.window import Window
+        from t7manager.gui.base_window import BaseWindow
+        from t7manager.gui.simulation.window import Window
         self.assertIsInstance(self.window, BaseWindow)
         self.assertNotIsInstance(self.window, Window)
         for name in ('model', 'timer', 'scenario', 'password'):
@@ -70,7 +72,7 @@ class LiveTests(unittest.TestCase):
         self.assertIs(self.window.unlock_row(), self.window.action_row)
 
     def test_worker_events_dispatch_once_and_validate_result_action(self):
-        from gui.backend import CliRunner
+        from t7manager.gui.backend import CliRunner
         from types import SimpleNamespace
         from unittest.mock import Mock
         # Exercise state transitions without creating/replacing native QObjects.
@@ -129,9 +131,9 @@ from PySide6.QtCore import QTimer
 from shiboken6 import isValid
 from t7_gui import main
 if '--demo' in sys.argv:
-    from gui.simulation.window import Window as window_type
+    from t7manager.gui.simulation.window import Window as window_type
 else:
-    from gui.live import LiveWindow as window_type
+    from t7manager.gui.live import LiveWindow as window_type
 original_init = window_type.__init__
 windows = []
 def start_and_close(window):
@@ -145,9 +147,9 @@ with patch.object(window_type, '__init__', start_and_close):
     assert main() == 0
 assert len(windows) == 1 and not isValid(windows[0])
 if '--demo' in sys.argv:
-    assert 'gui.live' not in sys.modules
+    assert 't7manager.gui.live' not in sys.modules
 else:
-    assert 'gui.simulation' not in sys.modules
+    assert 't7manager.gui.simulation' not in sys.modules
 """
         for args in ([], ['--demo']):
             with self.subTest(args=args):
@@ -162,7 +164,7 @@ else:
         script = """
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QCoreApplication, QEvent
-from gui.dialogs.log_viewer import LogViewer
+from t7manager.gui.dialogs.log_viewer import LogViewer
 from shiboken6 import isValid
 app = QApplication([])
 for _ in range(5):
@@ -178,7 +180,7 @@ for _ in range(5):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_log_summary_failure_preserves_json_and_next_selection(self):
-        from gui.dialogs.log_viewer import LogViewer
+        from t7manager.gui.dialogs.log_viewer import LogViewer
         viewer = LogViewer(lambda day: None)
         def dispose_viewer():
             viewer.close()
@@ -254,7 +256,7 @@ for _ in range(5):
         for action in ('pending-verify', 'pending-archive', 'pending-inspect'):
             with self.subTest(action=action), self.assertRaises(ValueError):
                 command(action, 'TEST')
-        with patch('gui.backend.shutil.which', return_value='/usr/bin/pkexec'):
+        with patch('t7manager.gui.backend.shutil.which', return_value='/usr/bin/pkexec'):
             program, args = command('status', '--odd;serial', True)
         self.assertEqual(program, '/usr/bin/pkexec')
         self.assertTrue(any(arg.endswith('gui_worker.py') for arg in args))
@@ -268,7 +270,7 @@ for _ in range(5):
         self.listed()
         self.protection()
         for action in ('change-password', 'set-password', 'remove-password'):
-            with patch('gui.backend.shutil.which', return_value='/usr/bin/pkexec'):
+            with patch('t7manager.gui.backend.shutil.which', return_value='/usr/bin/pkexec'):
                 program, args = command(action, 'TEST')
             self.assertIn('--action=' + action, args)
             self.assertTrue(any(arg.endswith('gui_worker.py') for arg in args))
@@ -329,7 +331,7 @@ for _ in range(5):
         self.assertTrue(w.health_table.isVisible())
         self.assertRegex(w.sample_time.text(), r'\d\d:\d\d:\d\d$')
         self.assertEqual(w.smart_button.text(), tr('Refresh', '새로고침'))
-        with patch('gui.dialogs.smart.QDialog.exec', return_value=0) as opened:
+        with patch('t7manager.gui.dialogs.smart.QDialog.exec', return_value=0) as opened:
             w.smart_details.click()
             opened.assert_called_once()
         w.tabs.setCurrentIndex(0)
@@ -379,10 +381,10 @@ for _ in range(5):
 
     def test_preview_completes_modes_with_no_device_runner(self):
         from PySide6.QtWidgets import QMessageBox
-        from gui.simulation.preview import preview_window
-        from gui.dialogs.password_dialog import PasswordDialog
-        with patch('gui.backend.CliRunner.start', side_effect=AssertionError), \
-                patch('gui.live.QMessageBox.question', return_value=QMessageBox.StandardButton.Yes), \
+        from t7manager.gui.simulation.preview import preview_window
+        from t7manager.gui.dialogs.password_dialog import PasswordDialog
+        with patch('t7manager.gui.backend.CliRunner.start', side_effect=AssertionError), \
+                patch('t7manager.gui.live.QMessageBox.question', return_value=QMessageBox.StandardButton.Yes), \
                 patch.object(PasswordDialog, 'exec', return_value=1):
             w = preview_window()
             def settle():
@@ -407,7 +409,7 @@ for _ in range(5):
                 w.deleteLater()
 
     def test_password_form_answers_only_in_prompt_order_and_clears(self):
-        from gui.dialogs.password_dialog import PasswordDialog
+        from t7manager.gui.dialogs.password_dialog import PasswordDialog
         dialog = PasswordDialog(self.window, 'change-password', 'fake')
         for name, value in [('current', 'Old1234'), ('new', 'New1234'), ('confirm', 'typo')]:
             dialog.inputs[name].setText(value)
@@ -426,14 +428,14 @@ for _ in range(5):
         self.listed()
         self.protection()
         before = len(self.runner.calls)
-        with patch('gui.live.QMessageBox.question', return_value=QMessageBox.StandardButton.No) as question:
+        with patch('t7manager.gui.live.QMessageBox.question', return_value=QMessageBox.StandardButton.No) as question:
             self.window.password_operation('remove-password')
         question.assert_called_once()
         self.assertEqual(len(self.runner.calls), before)
 
     def test_pipe_stays_open_between_password_prompts(self):
         from unittest.mock import Mock
-        from gui.backend import CliRunner
+        from t7manager.gui.backend import CliRunner
         runner = CliRunner()
         runner.process = Mock()
         runner.busy = True
@@ -450,7 +452,7 @@ for _ in range(5):
         import sys
         import time
         from pathlib import Path
-        from gui.backend import CliRunner
+        from t7manager.gui.backend import CliRunner
         runner = CliRunner()
         runner.authorization_seconds = 60
         results = []
@@ -469,7 +471,7 @@ raise SystemExit(worker.main())
                 self.app.processEvents()
                 time.sleep(.01)
             self.assertEqual(len(results), count)
-        with patch('gui.backend.command', return_value=(sys.executable, ['-u', '-c', script])) as launch:
+        with patch('t7manager.gui.backend.command', return_value=(sys.executable, ['-u', '-c', script])) as launch:
             try:
                 runner.start('status', 'TEST')
                 wait_for(1)
@@ -488,7 +490,7 @@ raise SystemExit(worker.main())
     def test_authorization_cancel_and_lost_worker_result_are_distinct(self):
         from unittest.mock import Mock
         from PySide6.QtCore import QProcess
-        from gui.backend import CliRunner
+        from t7manager.gui.backend import CliRunner
         for code, started, cancelled in ((126, False, True), (126, True, False), (127, False, True), (1, True, False)):
             runner = CliRunner()
             runner.busy = True
@@ -627,9 +629,9 @@ raise SystemExit(worker.main())
             self.assertEqual(w.verdict.objectName(), expected)
 
     def test_preview_settings_cancel_and_apply_do_not_persist(self):
-        from gui.simulation.preview import preview_window
-        from gui.dialogs.preferences import SettingsDialog
-        with patch('gui.dialogs.preferences.save', side_effect=AssertionError), patch('gui.backend.CliRunner.start', side_effect=AssertionError):
+        from t7manager.gui.simulation.preview import preview_window
+        from t7manager.gui.dialogs.preferences import SettingsDialog
+        with patch('t7manager.gui.dialogs.preferences.save', side_effect=AssertionError), patch('t7manager.gui.backend.CliRunner.start', side_effect=AssertionError):
             w = preview_window()
             self.addCleanup(w.deleteLater)
             for _ in range(5):
@@ -671,7 +673,7 @@ raise SystemExit(worker.main())
         self.assertFalse(w.live_busy)
 
     def test_preview_state_switches_are_exclusive_and_preview_only(self):
-        from gui.simulation.preview import preview_window
+        from t7manager.gui.simulation.preview import preview_window
         self.assertFalse(hasattr(self.window, 'example_modes'))
         w = preview_window()
         self.addCleanup(w.deleteLater)
