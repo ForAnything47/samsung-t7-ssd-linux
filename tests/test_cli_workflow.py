@@ -3,13 +3,14 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 import io
 import json
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from t7manager import device, health, inventory, paths, records, safety
+from t7manager import device, errors, health, inventory, paths, records, safety
 from t7manager.cli import main as cli, output, parser, selection
 from t7manager.operations import unlock
 from test_single_native import FakeHost, INFO, NEW, MountedHost
@@ -65,6 +66,23 @@ class Workflow(unittest.TestCase):
         self.assertEqual(self.report('samrt', status=1)['suggestion'], 'smart')
         self.devices.assert_not_called()
 
+    def test_separator_never_reactivates_execute(self):
+        # Older argparse versions can reparse a leading "--" in intermixed mode.
+        for argv in (['--', 'unlock', '--execute'], ['unlock', '--', '--execute'],
+                     ['--', 'password', 'disable', '--execute']):
+            with self.subTest(argv=argv), self.assertRaises(errors.Stop):
+                parser.parse(argv)
+
+    def test_language_cannot_fill_a_missing_selector_value(self):
+        with patch.object(unlock, 'execute_unlock', return_value={'complete': True}) as execute:
+            for argv in (['-s', '--lang', 'en', 'TEST'], ['--device', '--lang=ko', INFO['device']]):
+                with self.subTest(argv=argv):
+                    report = self.report('unlock', *argv, '--execute', status=1)
+                    self.assertEqual(report['error'], 'invalid_arguments')
+            execute.assert_not_called()
+        self.devices.assert_not_called()
+        self.assertEqual(self.report('status', '--lang', 'en', '-s', 'TEST')['identity'], INFO)
+
     def test_command_groups_and_legacy_ids(self):
         for cmd, action in parser.NAMES.items():
             with self.subTest(cmd=cmd):
@@ -119,6 +137,41 @@ class Workflow(unittest.TestCase):
         os.utime(self.home / selection.INDEX, (1,1))
         self.assertEqual(self.report('status','-d','1',status=1)['error'], 'stale_device_list')
 
+    def test_quiet_list_cannot_renumber_a_previous_selection(self):
+        self.devices.return_value = [INFO, SECOND]
+        self.assertTrue(self.report('list')['numbered'])
+        self.devices.return_value = [SECOND]
+        self.assertEqual(self.run_cli('list', '-q'), '')
+        with patch.object(unlock, 'execute_unlock', return_value={'complete': True}) as execute:
+            result = self.report('unlock', '-d', '1', '--execute', status=1)
+            self.assertEqual(result['error'], 'stale_device_list')
+            execute.assert_not_called()
+
+    def test_smart_pins_the_selected_path_and_connection(self):
+        moved = dict(SECOND, serials=INFO['serials'])
+        for resolved in (moved, INFO):
+            with self.subTest(resolved=resolved), \
+                    patch.object(device, 'find_device', return_value=resolved) as resolve, \
+                    patch.object(health.subprocess, 'run') as query:
+                self.gen.side_effect = lambda info: '43' if resolve.called and resolved == INFO else '42'
+                result = self.report('smart', '-d', INFO['device'], '--execute', status=1)
+                query.assert_not_called()
+                self.assertEqual(result['error'], 'device_identity_or_generation_changed')
+                self.assertEqual(result['identity'], INFO)
+
+    def test_smart_numbered_selection_with_stable_connection(self):
+        self.devices.return_value = [INFO, SECOND]
+        self.assertTrue(self.report('list')['numbered'])
+        data = {'nvme_smart_health_information_log': {'temperature': 24, 'percentage_used': 0}}
+        reply = subprocess.CompletedProcess([], 0, json.dumps(data).encode(), b'')
+        with patch.object(Path, 'is_file', return_value=True), \
+                patch.object(health.subprocess, 'run', return_value=reply) as query:
+            report = self.report('smart', '-d', '2', '--execute')
+            query.assert_called_once()
+            self.assertEqual(query.call_args.args[0][-1], SECOND['device'])
+            self.assertEqual(report['identity'], SECOND)
+            self.assertEqual(report['health']['percentage_used'], 0)
+
     def test_selection_changes_before_dispatch(self):
         self.devices.side_effect = [[INFO, SECOND], [SECOND]]
         with patch.object(unlock, 'execute_unlock') as execute:
@@ -137,7 +190,7 @@ class Workflow(unittest.TestCase):
             self.assertTrue(self.report('smart')['dry_run'])
             read.assert_not_called()
             text = self.run_cli('smart','--all','--execute')
-            read.assert_called_once_with('TEST',False)
+            read.assert_called_once_with('TEST', False, expected=(INFO, '42'))
             self.assertIn('5.120 TB',text)
             self.assertIn('FAIL',text)
             self.assertIn('TEST-FW',text)

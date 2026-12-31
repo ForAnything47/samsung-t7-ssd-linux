@@ -35,8 +35,13 @@ class Once(argparse.Action):
 
 
 def parse(argv):
+    # No free-form positional operands. Intermixed argparse on Python 3.10
+    # can reinterpret options after a leading "--" during its second pass.
+    if '--' in argv:
+        raise errors.Stop('invalid_arguments')
     p = Parser(prog='t7', add_help=False, allow_abbrev=False)
     p.add_argument('words', nargs='*')
+    p.add_argument('--lang', choices=('ko', 'en'))
     p.add_argument('-h', '--help', action='store_true')
     p.add_argument('-V', '--version', action='store_true')
     p.add_argument('--list', action='store_true')

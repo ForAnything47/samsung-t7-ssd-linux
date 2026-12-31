@@ -272,7 +272,9 @@ def main(argv=None):
     previous = i18n.LANGUAGE
     args = list(sys.argv[1:] if argv is None else argv)
     i18n.LANGUAGE = i18n.locale_language()
-    clean = []
+    # Inspect the language for localized parser errors, but keep the original
+    # option boundaries so a missing selector value can never be filled in.
+    language_only = True
     try:
         index = 0
         while index < len(args):
@@ -287,8 +289,8 @@ def main(argv=None):
                     return parse_error(errors.Stop("invalid_language"), args)
                 i18n.LANGUAGE = value
             else:
-                clean.append(token)
+                language_only = False
             index += 1
-        return _main(clean)
+        return _main([] if language_only else args)
     finally:
         i18n.LANGUAGE = previous

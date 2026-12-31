@@ -19,7 +19,8 @@ def inspect(action, args, report):
         # Never renumber a filtered subset for later execution.
         report['candidates'] = [d for d in candidates if not args.serial or args.serial in d['serials']]
         report['sizes'] = [selection.capacity(d) for d in report['candidates']]
-        report['numbered'] = bool(candidates) and not args.serial and selection.remember(candidates)
+        report['numbered'] = (bool(candidates) and not args.serial and not args.quiet
+                              and selection.remember(candidates))
     else:
         info, stamp = selection.select(args, report)
         report['identity'] = info
@@ -38,8 +39,10 @@ def inspect(action, args, report):
 
 
 def smart(info, args, stamp):
+    expected = (info, device.generation(info))
     selection.recheck(stamp)
-    return health.read_health(args.serial or info['serials'][0], args.allow_unverified_model)
+    return health.read_health(args.serial or info['serials'][0], args.allow_unverified_model,
+                              expected=expected)
 
 
 def require_terminal():

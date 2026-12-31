@@ -37,13 +37,16 @@ def parse_health(data):
     return values
 
 
-def read_health(serial, allow):
+def read_health(serial, allow, *, expected=None):
+    """Resolve independently and reject a mismatch with any prior CLI selection."""
     report = dict(action='smart', complete=False, commands=[])
     try:
         info = device.find_device(serial, family=allow)
         if not info:
             raise errors.Stop('matching_T7_not_found')
         seq = device.generation(info)
+        if expected is not None and (info, seq) != expected:
+            raise errors.Stop('device_identity_or_generation_changed')
         report['identity'] = info
         state = records.state_for_identity(info)
         for path in (paths.BASE, state):

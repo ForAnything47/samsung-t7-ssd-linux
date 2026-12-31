@@ -34,7 +34,7 @@ For numbered selection run `t7 list` as your login user. A list fingerprint is s
 for five minutes in the user's private `/run/user/UID` directory. It contains no
 plain serials. The CLI compares current devices and Linux disk generations before
 using a number. Re-list after a disconnect, reconnect or expiry. If numbers are
-unavailable, use the full serial. A filtered list does not assign new numbers.
+unavailable, use the full serial. A filtered or quiet list does not assign new numbers.
 
 ## Host information and operation history
 
