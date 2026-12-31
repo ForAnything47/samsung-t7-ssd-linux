@@ -5,12 +5,6 @@ import subprocess
 
 from . import device, errors, paths, records, safety
 
-COUNTERS = ('critical_warning', 'temperature', 'available_spare', 'available_spare_threshold',
-            'percentage_used', 'data_units_read', 'data_units_written', 'host_reads',
-            'host_writes', 'controller_busy_time', 'power_cycles', 'power_on_hours',
-            'unsafe_shutdowns', 'media_errors', 'num_err_log_entries',
-            'warning_temp_time', 'critical_comp_time')
-
 
 def parse_health(data):
     if not isinstance(data, dict):
@@ -19,8 +13,8 @@ def parse_health(data):
     if not isinstance(log, dict):
         raise errors.Stop('smart_unavailable')
     # Never treat a missing field as a zero or a passing health check.
-    values = {key: log[key] for key in COUNTERS if type(log.get(key)) is int
-              and (-273 if key == 'temperature' else 0) <= log[key] < 2**128}
+    values = {key: log[key] for key in records.HEALTH_COUNTERS
+              if records.valid_health_counter(key, log.get(key))}
     if not values:
         raise errors.Stop('smart_unavailable')
     sensors = log.get('temperature_sensors')

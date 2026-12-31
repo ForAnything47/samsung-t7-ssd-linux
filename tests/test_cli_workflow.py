@@ -33,6 +33,7 @@ class Workflow(unittest.TestCase):
         stack.enter_context(patch.object(paths, 'BASE', self.root))
         self.devices = stack.enter_context(patch.object(device, 'list_devices', return_value=[INFO]))
         self.gen = stack.enter_context(patch.object(device, 'generation', return_value='42'))
+        self.full_snapshot = safety.usage_snapshot
         self.usage = stack.enter_context(patch.object(safety, 'usage_snapshot', return_value={'idle': True}))
         stack.enter_context(patch.object(safety, 'local_output'))
         stack.enter_context(patch('subprocess.Popen', side_effect=AssertionError('unexpected subprocess')))
@@ -179,6 +180,18 @@ class Workflow(unittest.TestCase):
                           self.run_cli('unlock','--execute',answers='2\n',status=1))
             execute.assert_not_called()
 
+    def test_gui_worker_uses_explicit_serial_and_preserves_protection_action(self):
+        import gui_worker
+        self.devices.return_value = [INFO, SECOND]
+        with patch.object(cli.security_ops, 'execute_security_setup',
+                          return_value={'complete': True, 'password_security': 'enabled'}) as setup:
+            result = gui_worker.run_cli('protection', 'TEST', False)
+        self.assertEqual(result['action'], 'protection')
+        self.assertEqual(result['password_security'], 'enabled')
+        self.assertEqual(result['diagnostic']['changes_this_run'], 'none')
+        self.assertEqual(setup.call_args.args[:3], ('protection', INFO, 'TEST'))
+        self.assertIsInstance(setup.call_args.kwargs['host'], gui_worker.GuiHost)
+
     def test_info_and_smart(self):
         with patch.object(device,'identity',return_value=INFO), patch.object(inventory,'storage',return_value={
                 'size': 2000000000000, 'usb_mbps': 10000, 'volumes': []}):
@@ -210,7 +223,10 @@ class Workflow(unittest.TestCase):
         mount = {'device_number': f'{os.major(number)}:{os.minor(number)}',
                  'device': '/dev/sdz1', 'fstype': 'test',
                  'mountpoint': str(location).replace(' ', r'\040')}
-        self.usage.return_value = {'mounts': [mount, mount]}
+        mounts = patch.object(safety, 'mounted_volumes', return_value=[mount, mount])
+        mounts.start()
+        self.addCleanup(mounts.stop)
+        self.usage.side_effect = PermissionError('unrelated swapfile')
         data = inventory.storage(dict(INFO, sysfs=str(disk)))
         self.assertEqual(data['size'], 4096 * 512)
         self.assertEqual(data['usb_mbps'], 10000)
@@ -219,6 +235,38 @@ class Workflow(unittest.TestCase):
         mount['device_number'] = '9999:9999'
         data = inventory.storage(dict(INFO, sysfs=str(disk)))
         self.assertNotIn('free', data['volumes'][0])
+
+    def test_unprivileged_inventory_never_probes_swap(self):
+        from gui.inventory import inventory as gui_inventory
+        disk = self.root / 'sdz'
+        (disk / 'holders').mkdir(parents=True)
+        (disk / 'size').write_text('4096')
+        (disk / 'inflight').write_text('0 0')
+        (disk / 'dev').write_text('8:0')
+        (self.root / 'self').mkdir()
+        (self.root / 'self/mountinfo').write_text('1 0 8:0 / /fake rw - ext4 /dev/sdz rw\n')
+        (self.root / 'swaps').write_text('Filename Type Size Used Priority\n/private/swap file 1 0 0\n')
+        info = dict(INFO, sysfs=str(disk), device='/dev/sdz')
+        self.devices.return_value = [info]
+        real_mounts = safety.mounted_volumes
+        real_stat = os.stat
+
+        def restricted_stat(path, *args, **kwargs):
+            if path == '/private/swap':
+                raise PermissionError('restricted swapfile')
+            if path == '/fake':
+                raise FileNotFoundError()
+            return real_stat(path, *args, **kwargs)
+
+        with patch.object(safety, 'mounted_volumes', side_effect=lambda d: real_mounts(d, self.root, self.root)), \
+                patch.object(device, 'identity', return_value=info), patch.object(os, 'stat', restricted_stat):
+            with self.assertRaises(PermissionError):
+                self.full_snapshot('/dev/sdz', self.root, self.root)
+            stored = self.report('info')['storage']
+            self.assertEqual(gui_inventory()['candidates'][0]['storage'], stored)
+            self.assertEqual(stored['size'], 4096 * 512)
+            self.assertEqual(stored['volumes'], [{'device': '/dev/sdz', 'fs': 'ext4'}])
+            self.usage.assert_not_called()
 
     def test_numbered_commands_share_one_selector(self):
         self.devices.return_value = [INFO, SECOND]
@@ -240,6 +288,16 @@ class Workflow(unittest.TestCase):
             result = self.run_cli('password', '--execute', answers='1\n', status=1)
             self.assertIn('device_identity_or_generation_changed', result)
             change.assert_not_called()
+
+    def test_verbose_logs_show_saved_health_without_a_new_read(self):
+        report = {'identity': INFO, 'action': 'smart', 'complete': True,
+                  'health': {'passed': False, 'temperature': 27, 'raw': 'EXCLUDED'}}
+        records.operation_checkpoint(records.state_for_identity(INFO), report)
+        entry = self.report('logs', '--last', '1')['entries'][0]
+        self.assertEqual(entry['health'], {'passed': False, 'temperature': 27})
+        text = self.run_cli('logs', '-v')
+        self.assertIn('SMART: FAIL', text)
+        self.assertIn('27 °C', text)
 
     def test_logs_across_days(self):
         for day in (1, 2, 3):

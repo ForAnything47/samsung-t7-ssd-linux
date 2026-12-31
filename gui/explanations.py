@@ -3,6 +3,8 @@
 # Each entry describes the cause and a practical next step. Raw codes stay in
 # JSON and in the summary's technical detail for reporting/debugging.
 MESSAGES = {
+    'smartctl_required': ('The smartctl program is missing.', 'Install smartmontools to read SMART.'),
+    'smart_unavailable': ('The NVMe health log could not be read.', 'Check the USB connection and smartmontools support.'),
     'authorization_or_launch_failed_before_start': ('Administrator authorization was cancelled or denied, or the worker could not start. No device operation was dispatched.', 'You can start a new operation and authorize it. If authorization was accepted but this recurs, check the desktop authentication service.'),
     'authorization_or_launch_failed': ('Administrator authorization or worker startup failed. The available result does not distinguish cancellation, denial and a launch error.', 'Review the launch diagnostics below. This result does not confirm a device change.'),
     'authorization_cancelled': ('Administrator authorization was cancelled before the device worker started.', 'No device operation was started. You can authorize a new operation when ready.'),

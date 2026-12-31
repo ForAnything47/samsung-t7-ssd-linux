@@ -193,6 +193,8 @@ def display_diagnostic(result, as_json, *, verbose=False):
                       tr("완료") if entry.get("complete") else tr("미완료"), entry.get("error", ""))
                 if verbose:
                     print(entry["run_id"], entry.get("error_stage", ""), entry.get("outcome", ""))
+                    if entry.get("action") == "smart" and entry.get("health"):
+                        show_health(entry["health"], verbose=True)
             if result.get("skipped_count"):
                 print(tr("건너뛴 기록"), result["skipped_count"])
             if result.get("truncated"):

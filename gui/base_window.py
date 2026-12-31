@@ -18,6 +18,11 @@ class BaseWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self._details_window = None
+        self.build_layout()
+        selected_theme, self.authorization_seconds = preferences.load()
+        self.apply_theme(selected_theme == 'dark')
+
+    def build_layout(self):
         self.resize(960, 640)
         root = QWidget()
         self.setCentralWidget(root)
@@ -64,6 +69,12 @@ class BaseWindow(QMainWindow):
         self.message.setWordWrap(True)
         self.message.setMinimumHeight(76)
         right.addWidget(self.message)
+        self.build_details(right)
+        footer = self.footer = QLabel()
+        footer.setWordWrap(True)
+        layout.addWidget(footer)
+
+    def build_details(self, right):
         detail_header = QHBoxLayout()
         detail_header.addWidget(QLabel("Operation details"))
         detail_header.addStretch()
@@ -101,11 +112,6 @@ class BaseWindow(QMainWindow):
         self.set_detail_text("")
         # Give spare vertical space to the details editor, not an empty spacer.
         right.addWidget(self.operation_text, 1)
-        footer = self.footer = QLabel()
-        footer.setWordWrap(True)
-        layout.addWidget(footer)
-        selected_theme, self.authorization_seconds = preferences.load()
-        self.apply_theme(selected_theme == 'dark')
 
     def apply_settings(self, selected_theme, seconds):
         if hasattr(self, 'runner') and seconds != self.authorization_seconds:
@@ -170,9 +176,16 @@ class BaseWindow(QMainWindow):
             self._details_window.raise_()
             self._details_window.activateWindow()
 
+    @staticmethod
+    def export_message(target, message, duration):
+        if hasattr(target, 'notice'):
+            target.notice.setText(message)
+        else:
+            target.statusBar().showMessage(message, duration)
+
     def copy_text(self, text, target):
         QApplication.clipboard().setText(text)
-        target.statusBar().showMessage("Displayed details copied", 3500)
+        self.export_message(target, "Displayed details copied", 3500)
 
     def copy_detail_text(self):
         self.copy_text(self.operation_text.toPlainText(), self)
@@ -185,19 +198,19 @@ class BaseWindow(QMainWindow):
         if not path:
             return
         if Path(path).suffix.lower() != ".txt":
-            window.statusBar().showMessage("Choose a .txt file for the details export.", 6000)
+            self.export_message(window, "Choose a .txt file for the details export.", 6000)
             return
         output = QSaveFile(path)
         data = text.encode("utf-8")
         if not output.open(QIODevice.OpenModeFlag.WriteOnly):
-            window.statusBar().showMessage("Unable to open export destination", 6000)
+            self.export_message(window, "Unable to open export destination", 6000)
             return
         if output.write(data) != len(data):
             output.cancelWriting()
-            window.statusBar().showMessage("Unable to write details; export cancelled", 6000)
+            self.export_message(window, "Unable to write details; export cancelled", 6000)
             return
         if not output.commit():
-            window.statusBar().showMessage("Unable to save details", 6000)
+            self.export_message(window, "Unable to save details", 6000)
             return
-        window.statusBar().showMessage("Displayed details saved", 3500)
+        self.export_message(window, "Displayed details saved", 3500)
 

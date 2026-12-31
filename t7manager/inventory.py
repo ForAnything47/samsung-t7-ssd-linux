@@ -16,11 +16,11 @@ def storage(info):
             except (OSError, ValueError):
                 pass
             break
-    mounts = safety.usage_snapshot(info['device'])['mounts']
+    mounts = safety.mounted_volumes(info['device'])
     volumes = {}
     for mount in mounts:
         key = mount['device_number']
-        if key in volumes:
+        if key in volumes and 'total' in volumes[key]:
             continue
         volume = volumes[key] = {'device': mount['device'], 'fs': mount['fstype']}
         path = re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), mount['mountpoint'])

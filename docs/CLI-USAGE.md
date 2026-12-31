@@ -51,6 +51,7 @@ its small announcement volume. Logs require administrator access to the local
 [operation records](OPERATION-LOGS.md) and a connected SSD to identify its records.
 The default is the most recent local day. Use `--last 1` through `--last 100` to
 look across days, or combine with `--date` to limit the search to one day.
+Add `-v` to display saved SMART readings when available.
 
 ## Device operations
 

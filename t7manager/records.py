@@ -103,10 +103,22 @@ LOG_FIELDS = (
     "discovery", "inquiry", "features", "classification",
     "model_has_prior_validation", "unlock_compatibility_proven",
 )
+HEALTH_COUNTERS = (
+    "critical_warning", "temperature", "available_spare", "available_spare_threshold",
+    "percentage_used", "data_units_read", "data_units_written", "host_reads",
+    "host_writes", "controller_busy_time", "power_cycles", "power_on_hours",
+    "unsafe_shutdowns", "media_errors", "num_err_log_entries",
+    "warning_temp_time", "critical_comp_time",
+)
+HEALTH_FIELDS = HEALTH_COUNTERS + ("sensors", "passed", "nvme", "firmware")
 COMMAND_FIELDS = ("name", "phase", "returncode", "received", "validated",
                   "response_kind", "response_status")
 IDENTITY_FIELDS = ("device", "model", "serials", "sysfs")
 LOG_NAME = re.compile(r"[0-9a-f]{32}\.json\Z")
+
+
+def valid_health_counter(key, value):
+    return type(value) is int and (-273 if key == "temperature" else 0) <= value < 2**128
 
 
 def operation_checkpoint(state, report, out=None):
@@ -127,6 +139,8 @@ def operation_checkpoint(state, report, out=None):
     for field in ("identity", "identity_after"):
         if field in record:
             record[field] = {k: record[field][k] for k in IDENTITY_FIELDS if k in record[field]}
+    if report.get("action") == "smart" and "health" in report:
+        record["health"] = {k: report["health"][k] for k in HEALTH_FIELDS if k in report["health"]}
     record["schema"] = 1
     record["run_id"] = run_id
     record["started_at"] = report["started_at"]
@@ -185,9 +199,16 @@ def validate_log_display_fields(record):
         if key in record and not isinstance(record[key], str):
             raise errors.Stop("invalid_operation_log_fields")
     for key in ("identity", "identity_after", "before", "after_unlock", "after", "discovery",
-                "inquiry", "diagnostic", "launch_diagnostic"):
+                "inquiry", "diagnostic", "launch_diagnostic", "health"):
         if key in record and not isinstance(record[key], dict):
             raise errors.Stop("invalid_operation_log_fields")
+    health = record.get("health", {})
+    sensors = health.get("sensors", [])
+    if (type(health.get("passed", False)) is not bool
+            or not isinstance(sensors, list) or len(sensors) > 8
+            or any(type(v) is not int or not -273 <= v <= 1000 for v in sensors)
+            or any(not valid_health_counter(k, health[k]) for k in HEALTH_COUNTERS if k in health)):
+        raise errors.Stop("invalid_operation_log_fields")
     for key in ("commands", "partitions", "candidates", "features"):
         if key in record and (not isinstance(record[key], list)
                               or not all(isinstance(item, dict) for item in record[key])):

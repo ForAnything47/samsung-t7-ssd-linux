@@ -23,6 +23,12 @@ return details, the last observed device state, the outcome or error, and flags
 for uncertain sessions, transactions or device changes. `probe` logs also
 include parsed INQUIRY, Discovery, feature and profile diagnostics.
 
+New SMART records retain parsed measurements and the reported health verdict
+when available. A completed query can still report a failed health check.
+Use the saved log viewer or `sudo t7 logs -s YOUR_SERIAL --last 5 -v` to
+review recorded values without another device query. Older records may lack
+measurements.
+
 Before each SSD transfer, the tool saves an `attempting` checkpoint to disk.
 It saves another checkpoint after a return or timeout. If the process stops
 between those points, the log cannot establish whether the SSD accepted the
@@ -34,8 +40,11 @@ them before sharing.
 
 ## GUI review
 
-**Operation logs** opens a resizable, read-only window for the selected device.
-Choose a local date and an operation to view its summary or JSON. Reading logs
+**Operation logs** opens on **Current session**, which keeps the most recent
+100 operations across devices in memory, including host-only failures.
+Choose **Saved logs** and **Load saved logs** to request records for the
+selected SSD. Choose a local date and an operation to view its summary or JSON.
+Reading stored logs
 uses administrator authorization but sends no SSD commands. Authorization may
 be requested again after the app's retained session expires.
 

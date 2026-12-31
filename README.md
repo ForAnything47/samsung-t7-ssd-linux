@@ -42,6 +42,10 @@ python3 -m venv .venv-gui
 .venv-gui/bin/python t7_gui.py
 ```
 
+Use `python3 t7_gui.py --preview` for the simulated dashboard. Install
+`smartmontools` to read optional NVMe health data from compatible SSDs.
+The dashboard language follows the locale or `--lang ko` / `--lang en`.
+
 The GUI uses the same CLI checks and asks for administrator authorization through the
 desktop authentication service. It asks separately for the SSD password and does not
 save passwords. See [GUI usage](docs/GUI-USAGE.md).

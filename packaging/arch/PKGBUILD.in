@@ -1,6 +1,6 @@
 pkgname=samsung-t7-ssd-linux
 pkgver=0.1.0.dev1
-pkgrel=16
+pkgrel=17
 pkgdesc='Unofficial Samsung T7 SSD password management for Linux'
 arch=('any')
 url='https://github.com/ForAnything47/samsung-t7-ssd-linux'
@@ -24,7 +24,7 @@ package() {
     local file
     while IFS= read -r -d '' file; do
         install -Dm644 "$file" "$app/$file"
-    done < <(find t7manager gui -type f -name '*.py' -print0)
+    done < <(find t7manager gui -type f \( -name '*.py' -o -name '*.svg' \) -print0)
     find "$app" -type d -exec chmod 755 {} +
     find "$app" -type f -exec chmod 644 {} +
     install -m755 packaging/arch/t7 "$pkgdir/usr/bin/t7"

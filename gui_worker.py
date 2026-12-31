@@ -18,7 +18,7 @@ from pathlib import Path
 # -I deliberately excludes user site packages and PYTHONPATH. Load only the
 # colocated core package; installing a root-owned copy is required for system packaging.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from t7manager import device, errors, records
+from t7manager import device, errors, health, records
 from t7manager.cli import i18n, main as cli
 
 
@@ -78,9 +78,13 @@ class GuiHost:
         return current, new
 
 
-ACTIONS = ('status', 'unlock', 'change-password', 'set-password', 'remove-password', 'logs')
+ACTIONS = ('status', 'smart', 'protection', 'unlock', 'change-password', 'set-password', 'remove-password', 'logs')
+
+
 def run_operation(action, serial, allow, day=None):
-    if action == 'logs':
+    if action == 'smart':
+        report = health.read_health(serial, allow)
+    elif action == 'logs':
         try:
             matches = [info for info in device.list_devices(family=True) if serial in info['serials']]
             if len(matches) != 1:
