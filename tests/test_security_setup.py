@@ -105,6 +105,29 @@ class Tests(unittest.TestCase):
     def run_case(self, action, state, host, out=None):
         return security_ops.execute_security_setup(action, INFO, "TEST", out, state, host)
 
+    def test_gui_protection_check_uses_no_password_or_settings_transaction(self):
+        for snapshot, expected in ((UNLOCKED, 'enabled'), (DISABLED, 'disabled'), (LOCKED, None)):
+            with self.subTest(mode=expected), tempfile.TemporaryDirectory() as tmp:
+                host = SetupHost('protection')
+                host.snapshot = snapshot
+                with patch.object(host, 'password', side_effect=AssertionError), \
+                     patch.object(host, 'new_security_password', side_effect=AssertionError):
+                    result = self.run_case('protection', Path(tmp), host)
+                self.assertTrue(result['complete'], result)
+                self.assertEqual(result.get('password_security'), expected)
+                self.assertFalse(host.committed)
+                self.assertFalse(result['changes_may_have_occurred'])
+                self.assertEqual(len(host.calls), 8 if expected else 1)
+
+    def test_protection_read_failure_does_not_claim_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host = SetupHost('protection', fault=4, mode='timeout')
+            result = self.run_case('protection', Path(tmp), host)
+            self.assertFalse(result['complete'])
+            self.assertNotIn('password_security', result)
+            self.assertEqual(len(host.calls), 5)
+            self.assertFalse(host.committed)
+
     def test_success_both_actions_no_secret_saved(self):
         for action in ("set-password", "remove-password"):
             with self.subTest(action=action), tempfile.TemporaryDirectory() as tmp:
