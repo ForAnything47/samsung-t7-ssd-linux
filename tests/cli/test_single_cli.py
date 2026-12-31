@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 from t7manager.cli import main as cli
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class Tests(unittest.TestCase):

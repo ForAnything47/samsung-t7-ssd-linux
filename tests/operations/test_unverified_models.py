@@ -19,7 +19,7 @@ import unittest
 from unittest.mock import patch
 
 
-from test_single_native import INFO, FakeHost
+from tests.helpers.device import INFO, FakeHost
 
 
 class Tests(unittest.TestCase):
@@ -106,8 +106,8 @@ class Tests(unittest.TestCase):
         for bad in (None, 3):
             host = FakeHost(bad=bad)
             with tempfile.TemporaryDirectory() as tmp, \
-                 patch('test_single_native.INFO', info), \
-                 patch('test_single_native.NEW', {**info, 'device': '/dev/sdy', 'sysfs': 'new'}):
+                 patch('tests.helpers.device.INFO', info), \
+                 patch('tests.helpers.device.NEW', {**info, 'device': '/dev/sdy', 'sysfs': 'new'}):
                 state = Path(tmp) / 'state'
                 state.mkdir()
                 result = unlock_ops.execute_unlock(info, 'TEST', 'unlock', None, state, host)

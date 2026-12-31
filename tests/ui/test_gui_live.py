@@ -147,7 +147,7 @@ assert len(windows) == 1 and not isValid(windows[0])
         for args in ([], ['--demo']):
             with self.subTest(args=args):
                 result = subprocess.run([sys.executable, '-c', script, *args],
-                                        cwd=Path(__file__).resolve().parents[1],
+                                        cwd=Path(__file__).resolve().parents[2],
                                         capture_output=True, text=True, timeout=15)
                 self.assertEqual(result.returncode, 0, result.stderr)
 

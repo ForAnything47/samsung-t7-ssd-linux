@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from test_single_native import INFO
+from tests.helpers.device import INFO
 
 
 class Tests(unittest.TestCase):

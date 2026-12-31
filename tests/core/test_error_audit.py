@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from t7manager import errors, records
 from t7manager.operations import unlock as unlock_ops
-from test_single_native import FakeHost, INFO, SECRET
+from tests.helpers.device import FakeHost, INFO, SECRET
 
 
 class Tests(unittest.TestCase):

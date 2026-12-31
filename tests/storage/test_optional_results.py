@@ -16,8 +16,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from test_single_native import FakeHost, INFO, SECRET
-from test_single_compatibility import Host as ProbeHost, INFO as PROBE_INFO
+from tests.helpers.device import FakeHost, INFO, SECRET
+from tests.helpers.compatibility import Host as ProbeHost, INFO as PROBE_INFO
 
 class Tests(unittest.TestCase):
     def test_packaged_cli_places_optional_results_in_var_opt(self):
@@ -84,9 +84,9 @@ class Tests(unittest.TestCase):
     def test_checkpoint_failures_preserve_outcomes_across_operations(self):
         from t7manager import errors
         from t7manager.operations import password, security
-        from test_password_change import ChangeHost
-        from test_security_setup import SetupHost
-        from test_default_credential_probe import ProbeHost as CredentialHost
+        from tests.helpers.change import ChangeHost
+        from tests.helpers.setup import SetupHost
+        from tests.helpers.probe import ProbeHost as CredentialHost
         cases = {
             'unlock': lambda state, out: unlock_ops.execute_unlock(INFO, 'TEST', 'unlock', out, state, FakeHost()),
             'status': lambda state, out: unlock_ops.execute_unlock(INFO, 'TEST', 'status', out, state, FakeHost()),
@@ -142,7 +142,7 @@ class Tests(unittest.TestCase):
 
     def test_cli_preserves_completed_change_when_final_save_is_rejected(self):
         from t7manager import errors
-        from test_password_change import ChangeHost
+        from tests.helpers.change import ChangeHost
         original = records.save
         def fail_final(path, value):
             if path.name == 'result.json' and value.get('complete'):
