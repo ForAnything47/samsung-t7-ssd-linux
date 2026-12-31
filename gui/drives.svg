@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 280 240">
+<defs>
+<linearGradient id="navy" x2=".45" y2="1"><stop stop-color="#759cc3"/><stop offset=".38" stop-color="#426e9b"/><stop offset="1" stop-color="#25496e"/></linearGradient>
+<linearGradient id="lip" x2=".04" y2="1"><stop stop-color="#86a8ce"/><stop offset=".85" stop-color="#3d638b"/><stop offset="1" stop-color="#172e49"/></linearGradient>
+<linearGradient id="groove" x2="0" y2="1"><stop stop-color="#b1ceec" stop-opacity=".62"/><stop offset=".16" stop-color="#92b5dd" stop-opacity=".15"/><stop offset=".6" stop-color="#305781" stop-opacity=".04"/><stop offset=".96" stop-color="#102946" stop-opacity=".62"/><stop offset="1" stop-color="#a0c3e9" stop-opacity=".4"/></linearGradient>
+<linearGradient id="alu" x2=".8" y2=".75"><stop stop-color="#c5cdd8"/><stop offset=".28" stop-color="#f9fafc"/><stop offset="1" stop-color="#919dae"/></linearGradient>
+<linearGradient id="metal" x2=".1" y2="1"><stop stop-color="#84919e"/><stop offset=".89" stop-color="#5c6672"/><stop offset="1" stop-color="#384352"/></linearGradient>
+
+<rect id="gro" width="172" height="15" x="4" rx="6" fill="url(#groove)"/>
+<linearGradient id="case" x1=".15" x2=".15" y2="1"><stop stop-color="#789fc7"/><stop offset=".14" stop-color="#345677"/><stop offset=".64" stop-color="#203e60"/><stop offset=".88" stop-color="#1c3552"/><stop offset="1" stop-color="#142940"/></linearGradient>
+<linearGradient id="corner" x1="0" x2="0.33" y2="1"><stop stop-color="#3b6ba0" stop-opacity=".07"/><stop offset=".8" stop-color="#7cb2e5" stop-opacity=".03"/><stop offset=".93" stop-color="#96c9f9" stop-opacity=".13"/><stop offset="1" stop-color="#203c61" stop-opacity=".03"/></linearGradient>
+<g id="shield" transform="matrix(.934 0 .075 1 9 1)">
+<path d="M17 0 H163 Q180 0 180 17 V96 A17 17 0 0 1 171 111 L156 119 A17 17 0 0 1 148 121 H2 Q-15 121 -15 104 V25 Q-15 14.8 -6.5 10.21 L8.5 2.21 Q12.24 0 17 0Z" fill="url(#case)"/>
+<rect x="-15" y="8" width="180" height="113" rx="17" fill="url(#case)"/>
+<path d="M-15 25V104Q-15 121 2 121L17 113Q0 113 0 96V17Z" fill="url(#corner)"/>
+<g transform="translate(-7.5 60.5) matrix(1 -.533 0 1 0 0)">
+<rect x="-5.35" y="-13.2" width="10.7" height="26.4" rx="5.35" fill="#0d1b2a" stroke="#ffffff" stroke-opacity=".15" stroke-width=".85"/>
+<rect x="-3.5" y="-11" width="7" height="22" rx="3.5" fill="#030913" stroke="#c0cdd8" stroke-width="1.15"/>
+<rect x="-.9" y="-7.2" width="1.8" height="14.4" rx=".9" fill="#8799ac"/>
+<circle cx="0" cy="20" r="1.45" fill="#8ee5ff"/>
+</g>
+<rect width="180" height="113" rx="17" fill="url(#navy)" stroke="#9db7d1" stroke-width=".7"/>
+<use xlink:href="#gro" y="5"/><use xlink:href="#gro" y="22"/><use xlink:href="#gro" y="76"/><use xlink:href="#gro" y="93"/>
+<text x="90" y="62" font-family="Arial,sans-serif" text-anchor="middle" font-weight="900" font-size="16" letter-spacing="1.5" fill="#e4edf6">SAMSUNG</text></g>
+<g id="touch" transform="matrix(.934 0 .075 1 9 1)">
+<path d="M10 0 H170 Q180 0 180 10 V103 A10 10 0 0 1 174.7 111.82 L159.7 119.82 A10 10 0 0 1 155 121 H-5 Q-15 121 -15 111 V18 Q-15 12 -10 9.3 L5 1.3 Q7.2 0 10 0Z" fill="url(#metal)"/>
+<rect x="-15" y="8" width="180" height="113" rx="10" fill="url(#metal)"/>
+<path d="M-15 18V111Q-15 121 -5 121L10 113Q0 113 0 103V10Z" fill="url(#corner)"/>
+<g transform="translate(-7.5 60.5) matrix(1 -.533 0 1 0 0)">
+<rect x="-5.35" y="-13.2" width="10.7" height="26.4" rx="5.35" fill="#0d1b2a" stroke="#ffffff" stroke-opacity=".15" stroke-width=".85"/>
+<rect x="-3.5" y="-11" width="7" height="22" rx="3.5" fill="#030913" stroke="#c0cdd8" stroke-width="1.15"/>
+<rect x="-.9" y="-7.2" width="1.8" height="14.4" rx=".9" fill="#8799ac"/>
+<circle cx="0" cy="20" r="1.45" fill="#8ee5ff"/>
+</g>
+<rect width="180" height="113" rx="10" fill="url(#alu)" stroke="#f0f2f6" stroke-width=".7"/><rect x="123" y="15" width="40" height="40" rx="8" fill="#202937" stroke="#8191a0"/><rect x="126" y="18" width="34" height="34" rx="6" fill="#283340" stroke="#58c9ff" stroke-width="2.5"/><text x="17" y="62" font-family="Arial,sans-serif" font-size="15" letter-spacing="1" font-weight="900" fill="#3c4653">SAMSUNG</text></g>
+<g id="classic" transform="matrix(.934 0 .075 1 9 1)">
+ <rect x="-15" y="8" width="180" height="113" rx="10" fill="url(#metal)"/>
+ <rect width="180" height="113" rx="10" fill="url(#navy)"/>
+ <text x="90" y="62" text-anchor="middle" font-weight="bold" font-size="16" fill="#e4edf6">SAMSUNG</text>
+</g>
+</defs>
+<use xlink:href="#shield" transform="translate(47 52) rotate(-13 90 63) scale(1.04)"/>
+</svg>

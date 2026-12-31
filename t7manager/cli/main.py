@@ -155,7 +155,7 @@ def diagnostic_cli(action, argv, *, host_adapter=None):
                     collected = probe_ops.probe_default_credential(
                         info, args.serial or info["serials"][0], out, state, **host_options
                     )
-                elif action in ("set-password", "remove-password"):
+                elif action in ("set-password", "remove-password", "protection"):
                     collected = security_ops.execute_security_setup(
                         action, info, args.serial or info["serials"][0], out, state, **host_options
                     )

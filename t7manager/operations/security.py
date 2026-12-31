@@ -112,15 +112,38 @@ class SecuritySetupFlow:
         if mode != (3 if enabled else 2):
             raise errors.Stop("unexpected_datastore_security_mode")
 
+    def check_protection(self):
+        """Explicit GUI query. Use the existing read path, never a credential or a Set."""
+        with self.host.claim(self.info["device"]):
+            before = protocol.security_discovery(
+                self.transfer("discovery-before", protocol.DISCOVERY_CDB, request=4096)
+            )
+            self.result["before"] = before
+            if before["locked"]:
+                self.result.update(complete=True, outcome="locked")
+            else:
+                enabled = before["mbr_enabled"]
+                protocol.require_security_mode(before, enabled)
+                self.verify_mode("mode-check", enabled)
+                after = self.discovery("discovery-after", enabled)
+                if after != before:
+                    raise errors.Stop("security_configuration_changed")
+                self.result.update(complete=True,
+                                   password_security="enabled" if enabled else "disabled")
+            self.result.pop("error_stage", None)
+        return self.result
+
     def run(self):
         credential = default = target = None
         try:
-            if self.action not in ("set-password", "remove-password"):
+            if self.action not in ("set-password", "remove-password", "protection"):
                 raise errors.Stop("unsupported_security_action")
             if not transport.operation_model_allowed(self.info["model"], self.host):
                 raise errors.Stop("unsupported_security_profile")
             if self.out is not None:
                 self.out.mkdir(parents=True, exist_ok=False, mode=0o700)
+            if self.action == "protection":
+                return self.check_protection()
             enabled_before = self.action == "remove-password"
             with self.host.claim(self.info["device"]):
                 self.discovery("discovery-before", enabled_before)

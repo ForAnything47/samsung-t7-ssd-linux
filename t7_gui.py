@@ -11,10 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 def main():
     parser = argparse.ArgumentParser(description="Unofficial T7 SSD Password Manager")
-    parser.add_argument('--demo', action='store_true', help='Use simulated devices; send no SSD commands')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--preview', action='store_true', help='Preview the dashboard with simulated SSDs')
+    mode.add_argument('--demo', action='store_true', help='Use simulated devices; send no SSD commands')
+    parser.add_argument('--lang', choices=('ko', 'en'), help='Dashboard language (default: system locale)')
     args = parser.parse_args()
     try:
-        from PySide6.QtCore import Qt
+        from PySide6.QtCore import Qt, QLocale
         from PySide6.QtWidgets import QApplication
         from gui.window import Window
     except ModuleNotFoundError as exc:
@@ -23,9 +26,14 @@ def main():
         print("GUI dependency missing. Install requirements-gui.txt in a virtual environment.", file=sys.stderr)
         return 1
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if args.lang:
+        QLocale.setDefault(QLocale(args.lang))
     app = QApplication(sys.argv)
     app.setApplicationName("T7 SSD Password Manager")
-    if args.demo:
+    if args.preview:
+        from gui.preview import preview_window
+        window = preview_window()
+    elif args.demo:
         window = Window()
     else:
         from gui.live import LiveWindow
