@@ -37,6 +37,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+      - name: Build and verify the optional GUI wheel
+        run: |
+          python -m pip wheel --no-deps . -w dist
+          python scripts/check_distribution.py dist/*.whl
       - name: Install Qt runtime libraries
         run: |
           sudo apt-get update

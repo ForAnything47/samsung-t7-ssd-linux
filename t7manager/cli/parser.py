@@ -7,10 +7,9 @@ import shutil
 import sys
 import textwrap
 
-from t7manager import errors
+from t7manager import __version__ as VERSION, errors
 from . import i18n
 
-VERSION = '0.1.0.dev1'
 NAMES = {
     'list': 'list', 'info': 'info', 'status': 'status', 'unlock': 'unlock',
     'password': 'password', 'password enable': 'set-password',

@@ -8,10 +8,10 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'samsung-t7-ssd-linux-0.1.0.dev1'
 
 
 def main():
@@ -30,15 +30,17 @@ def main():
         payloads[name] = data
     payloads['SHA256.json'] = (ROOT / 'SHA256.json').read_bytes()
     args.out.mkdir(parents=True, exist_ok=True)
-    archive = args.out / f'{NAME}.tar.gz'
+    template = payloads['packaging/arch/PKGBUILD.in'].decode()
+    metadata = dict(re.findall(r'^(pkgname|pkgver)=([A-Za-z0-9.+_-]+)$', template, re.M))
+    source = f"{metadata['pkgname']}-{metadata['pkgver']}"
+    archive = args.out / f'{source}.tar.gz'
     with tarfile.open(archive, 'w:gz') as output:
         for name, data in sorted(payloads.items()):
-            entry = tarfile.TarInfo(f'{NAME}/{name}')
+            entry = tarfile.TarInfo(f'{source}/{name}')
             entry.size = len(data)
             entry.mode = 0o644
             output.addfile(entry, io.BytesIO(data))
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    template = (ROOT / 'packaging/arch/PKGBUILD.in').read_text()
     (args.out / 'PKGBUILD').write_text(template.replace('@SOURCE_SHA256@', digest))
     print(f'Prepared {args.out.resolve()}; run makepkg there as a normal user.')
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Shared structured execution between the CLI and GUI worker. Separated
+  dashboard tabs, dialogs and simulations under `t7manager/gui/` and grouped
+  offline tests by subsystem. Existing launchers and record locations remain
+  unchanged.
+- Added Python wheel metadata and checks for packaged modules and artwork.
+
 - Added grouped CLI commands, device selection by serial, path or recent
   list number, bilingual help and shell completions for Bash, Zsh and Fish.
 - The CLI and dashboard now read mounted volume statistics independently of
