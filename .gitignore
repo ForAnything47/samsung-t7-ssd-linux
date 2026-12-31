@@ -12,3 +12,6 @@ relock-runs/
 .env.*
 
 .venv-gui/
+build/
+dist/
+*.egg-info/

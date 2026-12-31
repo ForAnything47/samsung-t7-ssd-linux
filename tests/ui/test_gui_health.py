@@ -29,7 +29,7 @@ class HealthTests(unittest.TestCase):
                 patch.object(health.device, 'generation', side_effect=seq), \
                 patch.object(health.records, 'state_for_identity', return_value=Path(tmp)), \
                 patch.object(health.safety, 'local_output'), \
-                patch.object(Path, 'is_file', return_value=True), \
+                patch.object(health, 'Path', **{'return_value.is_file.return_value': True}), \
                 patch.object(health.subprocess, 'run', return_value=subprocess.CompletedProcess(
                     [], code, json.dumps(data).encode(), b'')) as run:
             result = health.read_health('DEMO', False)

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "samsung-t7-ssd-linux"
+description = "Unofficial CLI and optional Qt dashboard for Samsung T7 SSDs on Linux"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dynamic = ["version", "optional-dependencies"]
+
+[project.urls]
+Repository = "https://github.com/ForAnything47/samsung-t7-ssd-linux"
+
+[project.scripts]
+t7 = "t7manager.cli.main:main"
+t7-gui = "t7_gui:main"
+
+[tool.setuptools]
+py-modules = ["t7", "t7_gui", "gui_worker"]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["t7manager", "t7manager.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"t7manager.gui.assets" = ["*.svg"]
+
+[tool.setuptools.dynamic]
+version = {attr = "t7manager.__version__"}
+
+[tool.setuptools.dynamic.optional-dependencies]
+gui = {file = ["requirements-gui.txt"]}

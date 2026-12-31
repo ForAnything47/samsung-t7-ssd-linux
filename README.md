@@ -12,7 +12,7 @@ before using a device that holds important data.
 
 ## Start from source
 
-Requirements: Linux, Python 3, `sg_raw` (sg3_utils), `findmnt` (util-linux), and
+Requirements: Linux, Python 3.10 or newer, `sg_raw` (sg3_utils), `findmnt` (util-linux), and
 `udisksctl` (udisks2).
 
 The CLI needs no third-party Python packages. The GUI additionally needs PySide6,

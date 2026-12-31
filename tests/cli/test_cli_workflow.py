@@ -167,7 +167,7 @@ class Workflow(unittest.TestCase):
         self.assertTrue(self.report('list')['numbered'])
         data = {'nvme_smart_health_information_log': {'temperature': 24, 'percentage_used': 0}}
         reply = subprocess.CompletedProcess([], 0, json.dumps(data).encode(), b'')
-        with patch.object(Path, 'is_file', return_value=True), \
+        with patch.object(health, 'Path', **{'return_value.is_file.return_value': True}), \
                 patch.object(health.subprocess, 'run', return_value=reply) as query:
             report = self.report('smart', '-d', '2', '--execute')
             query.assert_called_once()

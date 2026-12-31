@@ -39,6 +39,21 @@ class OperationLogTests(unittest.TestCase):
                 self.assertEqual(len(records.read_operation_logs(info)['entries']), 1)
             self.assertEqual(legacy.read_text(), 'legacy evidence')
 
+    def test_wheel_and_arch_share_record_and_lock_location(self):
+        info = {'model': 'PSSD T7 Shield', 'serials': ['TEST']}
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / 'site-packages'
+            metadata = site / paths.WHEEL_METADATA
+            metadata.parent.mkdir(parents=True)
+            metadata.touch()
+            with patch.object(paths, 'BASE', paths.PACKAGE_ROOT):
+                packaged_state = records.state_for_identity(info)
+            with patch.object(paths, 'BASE', site):
+                self.assertEqual(records.state_for_identity(info), packaged_state)
+                self.assertFalse((site / 'state').exists())
+            with patch.object(paths, 'BASE', Path(tmp) / 'checkout'):
+                self.assertEqual(paths.data_root(), Path(tmp) / 'checkout')
+
     def test_packaged_runtime_rejects_public_existing_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             packaged_data = Path(directory) / 'var-opt'
