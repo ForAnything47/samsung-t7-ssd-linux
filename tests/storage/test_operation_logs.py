@@ -122,14 +122,14 @@ class OperationLogTests(unittest.TestCase):
 
     def test_gui_log_request_is_host_only(self):
         info = {'device': '/dev/sdz', 'model': 'PSSD T7 Shield', 'serials': ['ONE']}
-        with patch('gui_worker.device.list_devices', return_value=[info]), \
+        with patch('t7manager.services.selection.device.list_devices', return_value=[info]), \
              patch('gui_worker.records.read_operation_logs', return_value={
                  'action': 'logs', 'complete': True, 'dates': [], 'entries': [],
                  'device_commands_sent': False}) as read, \
-             patch('gui_worker.run_cli') as cli, patch('gui_worker.send'):
+             patch('gui_worker.execution.execute') as execute, patch('gui_worker.send'):
             self.assertEqual(gui_worker.run_operation('logs', 'ONE', False), 0)
             read.assert_called_once_with(info, None)
-            cli.assert_not_called()
+            execute.assert_not_called()
 
     def test_bad_record_does_not_hide_valid_logs_or_follow_links(self):
         with tempfile.TemporaryDirectory() as directory, patch('t7manager.paths.BASE', Path(directory)):

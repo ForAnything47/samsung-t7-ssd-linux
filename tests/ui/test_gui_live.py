@@ -459,7 +459,7 @@ for _ in range(5):
 import json, sys
 import gui_worker as worker
 identity = {'device': '/dev/fake', 'model': 'PSSD T7 Shield', 'serials': ['TEST']}
-worker.cli.diagnostic_cli = lambda action, args, host_adapter: (print(json.dumps({'action': action, 'complete': True, 'identity': identity})) or 0)
+worker.execution.execute = lambda action, request, host_adapter: {'action': action, 'complete': True, 'identity': identity}
 sys.argv = ['worker', '--action=status', '--serial=TEST', '--session-seconds=60']
 raise SystemExit(worker.main())
 '''

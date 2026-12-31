@@ -22,11 +22,14 @@ t7manager/
     probe.py                Compatibility and credential-structure queries
     password.py             Password change transaction
     security.py             Initial setup and removal transactions
+  services/
+    execution.py            Shared preflight, dispatch and structured reports
+    selection.py            Device matching and connection freshness
   cli/
-    main.py                 CLI and GUI worker dispatch
+    main.py                 CLI dispatch, output and optional result export
     parser.py               Command grammar, aliases and help
     selection.py            Device selection and list freshness checks
-    commands.py             Host queries, SMART and interactive menus
+    commands.py             Host queries and terminal menus
     i18n.py                 English/Korean presentation
     output.py               Human and JSON results
 gui/
@@ -48,7 +51,7 @@ gui/
 
 ```mermaid
 flowchart TD
-    CLI[t7.py] --> Dispatch[CLI dispatch]
+    CLI[t7.py] --> Dispatch[Execution service]
     GUI[t7_gui.py] --> Backend[GUI backend]
     Backend --> Worker[Authorized GUI worker]
     Worker --> Health[smartctl read-only query]
@@ -60,7 +63,11 @@ flowchart TD
     Ops --> Lock[Per-device process lock]
 ```
 
-The CLI and GUI worker share the same operation code. Passwords enter hidden prompts or the GUI's private stdin pipe, never argv or log fields. The operation flow writes a credential-free checkpoint before each SSD transfer. A first failure stops the flow without automatic retransmission. The OS file lock prevents overlapping processes only while a process runs; prior log files do not block later operations.
+The CLI and GUI worker pass a request to the execution service and receive a
+structured result. Only the CLI supplies an interactive device picker and
+terminal menus. The worker uses the selected serial and a GUI input adapter.
+It formats a result event directly. SMART and saved-log requests use the
+shared health and record readers. Passwords enter hidden prompts or the GUI's private stdin pipe, never argv or log fields. The operation flow writes a credential-free checkpoint before each SSD transfer. A first failure stops the flow without automatic retransmission. The OS file lock prevents overlapping processes only while a process runs; prior log files do not block later operations.
 
 `paths.BASE` resolves to the application directory containing `t7.py`. Source-tree runs keep application-relative `state/<device-key>/logs/`, `runs/` and `compatibility-runs/`. An exact `/opt/samsung-t7-ssd-linux/` package installation stores those records under `/var/opt/samsung-t7-ssd-linux/` instead. Existing legacy `pending.json` files are neither read nor modified, and no migration is automatic. Installed records are root-owned and shared across users through the authorized GUI worker; host-preflight failures are displayed but do not create a device log.
 

@@ -31,14 +31,13 @@ class WorkerTests(unittest.TestCase):
         self.assertIs(adapter.identify, host.identify)
 
     def test_cli_entry_uses_existing_unlock_and_no_password_arguments(self):
-        def cli(action, args, *, host_adapter):
+        def execute(action, request, *, host_adapter):
             self.assertEqual(action, 'unlock')
-            self.assertIn('--serial=TEST', args)
+            self.assertEqual(request, worker.execution.Request('TEST', execute=True))
             self.assertIs(host_adapter, worker.GuiHost)
-            print('{"action":"unlock","complete":true}')
-            return 0
+            return {'action': action, 'complete': True}
         events=[]
-        with patch.object(worker.sys, 'argv', ['gui_worker.py', '--serial=TEST']), patch.object(worker.cli, 'diagnostic_cli', cli), patch.object(worker, 'send', events.append), patch.object(worker.resource, 'setrlimit'), patch.object(worker, 'session_request', return_value={'start': True}):
+        with patch.object(worker.sys, 'argv', ['gui_worker.py', '--serial=TEST']), patch.object(worker.execution, 'execute', execute), patch.object(worker, 'send', events.append), patch.object(worker.resource, 'setrlimit'), patch.object(worker, 'session_request', return_value={'start': True}):
             self.assertEqual(worker.main(), 0)
         self.assertEqual(events[0]['event'], 'worker_started')
         self.assertEqual(events[-1]['event'], 'result')
@@ -72,12 +71,12 @@ class WorkerTests(unittest.TestCase):
 
     def test_dispatch_all_password_actions(self):
         for action in ('change-password', 'set-password', 'remove-password'):
-            def cli(selected, args, *, host_adapter):
+            def execute(selected, request, *, host_adapter):
                 self.assertEqual(selected, action)
-                self.assertNotIn('--save-results', args)
-                print('{"action":"' + action + '","complete":true}')
-                return 0
-            with patch.object(worker.sys, 'argv', ['worker', '--serial=TEST', '--action=' + action]), patch.object(worker.cli, 'diagnostic_cli', cli), patch.object(worker, 'send'), patch.object(worker.resource, 'setrlimit'), patch.object(worker, 'session_request', return_value={'start': True}):
+                self.assertFalse(request.save_results)
+                self.assertIs(host_adapter, worker.GuiHost)
+                return {'action': action, 'complete': True}
+            with patch.object(worker.sys, 'argv', ['worker', '--serial=TEST', '--action=' + action]), patch.object(worker.execution, 'execute', execute), patch.object(worker, 'send'), patch.object(worker.resource, 'setrlimit'), patch.object(worker, 'session_request', return_value={'start': True}):
                 self.assertEqual(worker.main(), 0)
 
     def test_no_device_operation_without_explicit_start_ack(self):

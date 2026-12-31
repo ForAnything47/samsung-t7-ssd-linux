@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from t7manager import device, errors, health, inventory, paths, records, safety
 from t7manager.cli import main as cli, output, parser, selection
-from t7manager.operations import unlock
+from t7manager.operations import password, security, unlock
 from tests.helpers.device import FakeHost, INFO, NEW, MountedHost
 from tests.helpers.setup import SetupHost, UNLOCKED, DISABLED
 
@@ -183,14 +183,43 @@ class Workflow(unittest.TestCase):
     def test_gui_worker_uses_explicit_serial_and_preserves_protection_action(self):
         import gui_worker
         self.devices.return_value = [INFO, SECOND]
-        with patch.object(cli.security_ops, 'execute_security_setup',
+        with patch.object(security, 'execute_security_setup',
                           return_value={'complete': True, 'password_security': 'enabled'}) as setup:
-            result = gui_worker.run_cli('protection', 'TEST', False)
+            result = gui_worker.device_report('protection', 'TEST', False)
         self.assertEqual(result['action'], 'protection')
         self.assertEqual(result['password_security'], 'enabled')
         self.assertEqual(result['diagnostic']['changes_this_run'], 'none')
         self.assertEqual(setup.call_args.args[:3], ('protection', INFO, 'TEST'))
         self.assertIsInstance(setup.call_args.kwargs['host'], gui_worker.GuiHost)
+
+    def test_worker_matches_cli_without_cli_parsing_or_io(self):
+        import gui_worker
+        self.devices.return_value = [SECOND, INFO]
+        for response, code in (({'complete': True, 'outcome': 'locked'}, 0),
+                               ({'complete': False, 'error': 'password_input_cancelled_no_auth_sent'}, 1),
+                               ({'complete': False, 'error': 'authentication_rejected'}, 1)):
+            with self.subTest(response=response), patch.object(unlock, 'execute_unlock', return_value=response):
+                report = self.report('unlock', '--execute', '--serial=TEST', status=code)
+                with patch.object(parser, 'parse', side_effect=AssertionError), \
+                     patch.object(output, 'display_diagnostic', side_effect=AssertionError), \
+                     redirect_stdout(io.StringIO()) as stdout:
+                    self.assertEqual(gui_worker.device_report('unlock', 'TEST', False), report)
+                    self.assertEqual(stdout.getvalue(), '')
+
+    def test_worker_requires_unique_explicit_serial(self):
+        import gui_worker
+        for serial, devices, expected in (
+            ('', [INFO], 'invalid_arguments'),
+            ('   ', [INFO], 'invalid_arguments'),
+            ('OTHER', [INFO], 'matching_T7_not_found'),
+            ('TEST', [INFO, dict(SECOND, serials=['TEST'])], 'ambiguous_serial_multiple_devices'),
+        ):
+            self.devices.return_value = devices
+            with self.subTest(serial=serial), patch.object(unlock, 'execute_unlock') as execute:
+                result = gui_worker.device_report('status', serial, False)
+                self.assertFalse(result['complete'])
+                self.assertEqual(result['error'], expected)
+                execute.assert_not_called()
 
     def test_info_and_smart(self):
         with patch.object(device,'identity',return_value=INFO), patch.object(inventory,'storage',return_value={
@@ -283,8 +312,8 @@ class Workflow(unittest.TestCase):
         def disconnected(*args, **kwargs):
             self.gen.return_value = '43'
             return {'complete': True, 'password_security': 'enabled'}
-        with patch.object(cli.security_ops, 'execute_security_setup', side_effect=disconnected), \
-                patch.object(cli.password_ops, 'execute_password_change') as change:
+        with patch.object(security, 'execute_security_setup', side_effect=disconnected), \
+                patch.object(password, 'execute_password_change') as change:
             result = self.run_cli('password', '--execute', answers='1\n', status=1)
             self.assertIn('device_identity_or_generation_changed', result)
             change.assert_not_called()
@@ -315,23 +344,23 @@ class Workflow(unittest.TestCase):
             host = SetupHost('protection')
             host.snapshot = snapshot
             calls = []
-            real = cli.security_ops.execute_security_setup
+            real = security.execute_security_setup
             def simulate(action, info, serial, out, state):
                 calls.append(action)
                 return real(action, info, serial, out, state, host if action=='protection' else SetupHost(action))
-            with patch.object(cli.security_ops, 'execute_security_setup', side_effect=simulate):
+            with patch.object(security, 'execute_security_setup', side_effect=simulate):
                 self.run_cli('password','--execute',answers=choice+'\ny\n')
             self.assertEqual(calls, ['protection',target])
-        with patch.object(cli.security_ops, 'execute_security_setup') as setup:
+        with patch.object(security, 'execute_security_setup') as setup:
             cancelled = self.report('password','disable','--execute',answers='n\n',status=1)
             self.assertEqual(cancelled['diagnostic']['changes_this_run'], 'none')
             setup.assert_not_called()
             setup.return_value={'complete':True,'before':{'locked':True},'commands':[]}
             self.assertIn('protection_not_verified', self.run_cli('password','--execute',answers='1\n',status=1))
             setup.assert_called_once()
-        with patch.object(cli.security_ops, 'execute_security_setup',
+        with patch.object(security, 'execute_security_setup',
                           return_value={'complete':True,'password_security':'enabled'}), \
-             patch.object(cli.password_ops, 'execute_password_change',return_value={'complete':True}) as change:
+             patch.object(password, 'execute_password_change',return_value={'complete':True}) as change:
             self.run_cli('password','--execute',answers='1\n')
             change.assert_called_once()
 

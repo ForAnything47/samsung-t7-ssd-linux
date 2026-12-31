@@ -1,9 +1,11 @@
-"""Host queries, SMART and terminal-only decisions. No Qt dependency."""
+"""Host queries and terminal-only decisions. No Qt dependency."""
+from functools import partial
 import os
 import shutil
 import sys
 
-from t7manager import device, errors, health, inventory, records
+from t7manager import device, errors, inventory, records
+from t7manager.services import selection as devices
 from . import i18n, selection
 
 
@@ -22,7 +24,7 @@ def inspect(action, args, report):
         report['numbered'] = (bool(candidates) and not args.serial and not args.quiet
                               and selection.remember(candidates))
     else:
-        info, stamp = selection.select(args, report)
+        info, stamp = devices.select(report, args.serial, pick=partial(selection.pick_device, args))
         report['identity'] = info
         if action == 'logs':
             if os.geteuid() != 0:
@@ -33,16 +35,9 @@ def inspect(action, args, report):
             details = inventory.storage(info)
             if device.identity(info['device'], family=True) != info or device.generation(info) != seq:
                 raise errors.Stop('device_identity_or_generation_changed')
-            selection.recheck(stamp)
+            devices.recheck(stamp)
             report['storage'] = details
     report['complete'] = True
-
-
-def smart(info, args, stamp):
-    expected = (info, device.generation(info))
-    selection.recheck(stamp)
-    return health.read_health(args.serial or info['serials'][0], args.allow_unverified_model,
-                              expected=expected)
 
 
 def require_terminal():

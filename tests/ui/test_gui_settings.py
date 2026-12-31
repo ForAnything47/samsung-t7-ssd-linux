@@ -73,12 +73,11 @@ class WorkerPipeTests(unittest.TestCase):
 import json, sys
 import gui_worker as worker
 identity = {'device': '/dev/fake', 'model': 'PSSD T7 Shield', 'serials': ['TEST']}
-def operation(action, args, host_adapter):
+def operation(action, request, host_adapter):
     if action == 'change-password':
         assert host_adapter(object()).change_password_inputs() == (b'Old1234', b'New1234')
-    print(json.dumps({'action': action, 'complete': True, 'identity': identity}))
-    return 0
-worker.cli.diagnostic_cli = operation
+    return {'action': action, 'complete': True, 'identity': identity}
+worker.execution.execute = operation
 sys.argv = ['worker', '--action=status', '--serial=TEST', '--session-seconds=60']
 raise SystemExit(worker.main())
 '''

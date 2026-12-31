@@ -47,6 +47,15 @@ ERROR_MESSAGES = {
 
 # Presentation is derived from evidence; it must not initiate device traffic or
 # infer Samsung password security from Discovery's LockingEnabled flag alone.
+def prepare_report(result):
+    """Add display fields to a copy for CLI output or the GUI result event."""
+    report = dict(result)
+    if report.get("unverified_model"):
+        report["model_warning"] = i18n.tr("미검증 모델: 호환성과 데이터 안전성은 확인되지 않았습니다.")
+    report["diagnostic"] = diagnostic_summary(report)
+    return i18n.localized_report(report)
+
+
 def diagnostic_summary(result):
     action = result.get("action")
     error = result.get("error")
