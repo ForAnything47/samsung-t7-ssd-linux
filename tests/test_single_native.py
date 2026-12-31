@@ -393,7 +393,7 @@ class GeneralHostTests(unittest.TestCase):
                     device_api.select(None, lambda _: INFO)
 
     def test_list_and_ambiguous_selection_never_execute(self):
-        for args, candidates, expected in [(['--list'], [INFO], 0), ([], [INFO, NEW], 1), (['--execute'], [INFO, NEW], 1)]:
+        for args, candidates, expected in [(['--list'], [INFO], 0), ([], [INFO, NEW], 0), (['unlock', '--json'], [INFO, NEW], 1), (['--execute'], [INFO, NEW], 1)]:
             with patch('t7manager.device.list_devices', return_value=candidates), patch('t7manager.operations.unlock.execute_unlock') as execute, patch('t7manager.safety.local_output') as output, patch('builtins.print'):
                 self.assertEqual(cli.main(args), expected)
                 execute.assert_not_called()

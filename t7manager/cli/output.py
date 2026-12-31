@@ -2,11 +2,24 @@
 
 import json
 
-from t7manager.cli import i18n
+from t7manager.cli import i18n, selection
 
 
 # === 5. Presentation and unified command-line interface ===
 ERROR_MESSAGES = {
+    "stale_device_list": "목록을 다시 조회하거나 -s SERIAL로 지정하세요.",
+    "invalid_log_date": "날짜를 YYYY-MM-DD 형식으로 입력하세요.",
+    "device_serial_unavailable": "장치 일련번호를 확인할 수 없습니다.",
+    "invalid_selection": "표시된 번호 중 하나를 선택하세요.",
+    "selection_cancelled": "선택을 취소했습니다.",
+    "protection_not_verified": "보호 상태를 검증하지 못했습니다. 먼저 잠금을 확인하세요.",
+    "logs_require_sudo": "작업 기록을 읽으려면 sudo가 필요합니다.",
+    "smart_unavailable": "SMART 정보를 읽을 수 없습니다.",
+    "smartctl_required": "smartmontools를 설치하세요.",
+    "missing_required_tools": "필수 도구가 없습니다.",
+    "unsupported_security_profile": "미검증 모델입니다. --allow-unverified-model 옵션이 필요합니다.",
+    "ambiguous_serial_multiple_devices": "입력한 일련번호가 여러 장치와 일치합니다.",
+    "direct_relock_unavailable": "직접 재잠금은 지원하지 않습니다.",
     "unsafe_local_record": "상태 파일의 링크·소유권·권한을 확인하세요. 자동으로 변경하지 않았습니다.",
     "unsafe_local_directory": "저장 디렉터리의 소유권·쓰기 권한이 안전 조건과 다릅니다. 기존 기록을 보존하고 확인하세요.",
     "invalid_language": "--lang에는 en 또는 ko를 지정하세요.",
@@ -37,7 +50,7 @@ ERROR_MESSAGES = {
 def diagnostic_summary(result):
     action = result.get("action")
     error = result.get("error")
-    read_only_action = action in ("list", "status", "probe", "probe-default-credential")
+    read_only_action = action in ("list", "status", "protection", "probe", "probe-default-credential", "info", "logs", "doctor", "smart")
     host_stage = result.get("error_stage") in (
         "옵션 해석", "장치 선택", "로그 저장 위치 검사", "장치 사용 여부 검사",
         "실행 환경 검사", "동시 실행 검사",
@@ -75,6 +88,9 @@ def diagnostic_summary(result):
     elif uncertain or (error and changes in ("possible", "unknown")):
         next_code = "review_required"
         message = "작업 로그와 현재 상태를 검토한 뒤 다음 작업을 결정하세요. 불확실한 변경 명령은 자동 재시도하지 않습니다."
+    elif error == "selection_cancelled":
+        next_code = "none"
+        message = "추가 조치가 필요하지 않습니다."
     elif error == "explicit_command_required":
         next_code = "specify_command"
         message = "unlock, status, probe 등의 명령을 명시해 다시 실행하세요. 장치 명령은 전송되지 않았습니다."
@@ -101,36 +117,111 @@ def diagnostic_summary(result):
         "cause": error or result.get("result_save_error"),
         "changes_this_run": changes,
         "prior_changes_possible": False,
-        "recovery": "required" if uncertain else "not_assessed" if result.get("dry_run") or host_stage or action in ("status", "probe", "list") else "not_required" if rejection_resolved or result.get("recovery_required") is False or (not error and result.get("complete")) else "unknown",
+        "recovery": "required" if uncertain else "not_assessed" if result.get("dry_run") or host_stage or read_only_action else "not_required" if rejection_resolved or result.get("recovery_required") is False or (not error and result.get("complete")) else "unknown",
         "next_action": next_code,
         "next_action_message": i18n.tr(message),
     }
 
 
-def display_diagnostic(result, as_json):
+def show_health(data, verbose):
+    fields = {
+        "temperature": ("온도", " °C"), "percentage_used": ("수명 소모율", "%"),
+        "available_spare": ("예비 공간", "%"), "power_on_hours": ("사용 시간", " h"),
+        "power_cycles": ("전원 켠 횟수", ""), "unsafe_shutdowns": ("비정상 종료", ""),
+        "media_errors": ("미디어 오류", ""), "critical_warning": ("주요 경고", ""),
+    }
+    passed = data.get("passed")
+    print("SMART:", "PASS" if passed is True else "FAIL" if passed is False else "?")
+    for key, (label, unit) in fields.items():
+        print(i18n.tr(label), str(data[key]) + unit if key in data else "?")
+    for key, label in (("data_units_read", "누적 읽기"), ("data_units_written", "누적 쓰기")):
+        print(i18n.tr(label), f"{data[key] * 512000 / 1e12:.3f} TB" if key in data else "?")
+    if verbose:
+        for key, value in data.items():
+            if key not in fields and key != "passed":
+                print(key, json.dumps(value, ensure_ascii=False))
+
+
+def display_diagnostic(result, as_json, *, verbose=False):
     if as_json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
-    if result.get("action") == "list" and not result.get("error"):
+    tr = i18n.tr
+    action = result.get("action")
+    if action == "list" and not result.get("error"):
         candidates = result.get("candidates", [])
         if not candidates:
-            print(i18n.tr("T7 후보 장치가 없습니다."))
-        for info in candidates:
-            print(i18n.tr("장치: ") + f"{info['model']} ({info['device']})")
-            print(i18n.tr("일련번호: ") + ", ".join(info["serials"]))
-        print(i18n.tr("호스트 목록 조회 완료 · 장치 명령 전송 없음"))
+            print(tr("T7 후보 장치가 없습니다."))
+        for i, item in enumerate(candidates, 1):
+            prefix = f"{i}. " if result.get("numbered") else ""
+            print(prefix + selection.describe(item, result["sizes"][i - 1]))
+            if verbose:
+                print("  sysfs", item.get("sysfs", "?"))
+        if candidates and not result.get("numbered"):
+            print(tr("번호 선택 불가 · -s SERIAL로 지정하세요."))
+        print(tr("호스트 목록 조회 완료 · 장치 명령 전송 없음"))
         return
+    if action == "doctor" and "tools" in result:
+        for name, path in result["tools"].items():
+            print(name, path or tr("없음"))
+        print(tr("관리자 권한"), result["administrator"])
+    if result.get("suggestion"):
+        print(tr("다음 명령을 찾으셨나요? ") + "t7 " + result["suggestion"])
     info = result.get("identity", {})
     if result.get("model_warning"):
         print(result["model_warning"])
     if info:
         print(i18n.tr("장치: ") + f"{info.get('model', '?')} ({info.get('device', '?')})")
         print(i18n.tr("일련번호: ") + ", ".join(info.get("serials", [])))
+    if action in ("info", "logs", "doctor") and result.get("complete"):
+        if action == "info":
+            data = result["storage"]
+            print(tr("용량"), f"{data['size'] / 1e9:.2f} GB")
+            if "usb_mbps" in data:
+                print("USB", data["usb_mbps"], "Mbps")
+            if not data["volumes"]:
+                print(tr("마운트된 볼륨 없음"))
+            for volume in data["volumes"]:
+                print(volume["device"], volume["fs"])
+                for key, label in (("used", "사용 중"), ("free", "남은 공간")):
+                    print(tr(label), f"{volume[key] / 1e9:.2f} GB" if key in volume else "?")
+        elif action == "logs":
+            if not result["entries"]:
+                print(tr("작업 기록 없음"))
+            for entry in result["entries"]:
+                print(entry["started_at"], entry.get("action", "?"),
+                      tr("완료") if entry.get("complete") else tr("미완료"), entry.get("error", ""))
+                if verbose:
+                    print(entry["run_id"], entry.get("error_stage", ""), entry.get("outcome", ""))
+            if result.get("skipped_count"):
+                print(tr("건너뛴 기록"), result["skipped_count"])
+            if result.get("truncated"):
+                print(tr("출력 제한으로 일부 기록이 생략됐습니다."))
+        if verbose and info:
+            print("sysfs", info.get("sysfs", "?"))
+        print(tr("호스트 조회 · 장치 명령 전송 없음"))
+        return
+    if action == "smart" and result.get("health"):
+        show_health(result["health"], verbose)
+    if verbose:
+        for cmd in result.get("commands", []):
+            print(cmd["name"], cmd.get("phase", ""), cmd.get("returncode", ""))
     if result.get("dry_run"):
-        print(i18n.tr("실행 계획만 확인했습니다. 실제 잠금 상태는 조회하지 않았습니다."))
+        print(tr("실행 계획 · 장치 명령 전송 없음") if action == "smart" else
+              tr("실행 계획만 확인했습니다. 실제 잠금 상태는 조회하지 않았습니다."))
         if result.get("plan"):
             print(i18n.tr("계획: ") + result["plan"])
+        if result.get("planned_unmount"):
+            print(i18n.tr("잠긴 안내 파티션 확인 시 자동 마운트 해제: ") + result["planned_unmount"])
+    if result.get("reenumeration_verified") and result.get("identity_after"):
+        print(i18n.tr("재인식된 장치: ") + result["identity_after"]["device"])
+        for partition in result.get("partitions", []):
+            print(i18n.tr("파티션: ") + partition["device"] + f" ({partition['size_bytes']:,} B)")
     state = result.get("after") or result.get("discovery") or result.get("before")
+    if result.get("after_unlock") and not result.get("after"):
+        # The pre-relink observation supersedes 'before', but isn't a current state.
+        print(i18n.tr("잠금 해제 직후: 잠금 해제됨 · 현재 잠금 상태: 확인 불가"))
+        state = None
     if state:
         print(i18n.tr("잠금 상태: ") + (i18n.tr("잠김") if state["locked"] else i18n.tr("잠금 해제됨")) + i18n.tr(" (마지막 관측)"))
         security = result.get("password_security")
@@ -185,7 +276,7 @@ def display_diagnostic(result, as_json):
         print(i18n.tr("결과 저장 오류: 화면 결과를 보존하세요. 파일은 최신 상태가 아닐 수 있습니다."))
     elif result.get("result_path"):
         print(i18n.tr("결과 파일: ") + result["result_path"])
-    elif not result.get("dry_run"):
+    elif not result.get("dry_run") and action not in ("smart", "info", "doctor", "logs", "list", "cli"):
         print(i18n.tr("상세 결과 파일 저장 안 함 (--save-results로 저장 가능; 작업 로그는 별도)"))
     if result.get("log_path"):
         print(i18n.tr("작업 로그: ") + result["log_path"])

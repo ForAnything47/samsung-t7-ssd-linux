@@ -21,7 +21,7 @@ class Tests(unittest.TestCase):
             shutil.copytree(ROOT / 't7manager', installed / 't7manager',
                             ignore=shutil.ignore_patterns('__pycache__'))
             result = subprocess.run(
-                [sys.executable, '-B', '-I', str(installed / 't7.py'), '--help'],
+                [sys.executable, '-B', '-I', str(installed / 't7.py'), '--lang', 'en', '--help'],
                 cwd=tmp, capture_output=True, text=True, check=True,
             )
             self.assertIn('one hidden SSD password entry', result.stdout)
@@ -81,11 +81,16 @@ assert not any(name.startswith('PySide6') for name in sys.modules)
 
     def test_dispatch(self):
         with patch.object(cli, 'diagnostic_cli', return_value=0) as diagnostic, patch.object(cli, 'list_cli', return_value=0) as listing:
-            cli.main([])
-            diagnostic.assert_called_with('unlock', [])
+            with patch('builtins.print') as printer:
+                cli.main([])
+                printer.assert_called()
+            listing.assert_called_once()
+            diagnostic.assert_not_called()
             cli.main(['status', '--execute'])
-            diagnostic.assert_called_with('status', ['--execute'])
+            self.assertEqual(diagnostic.call_args.args[0], 'status')
+            self.assertTrue(diagnostic.call_args.args[1].execute)
             cli.main(['probe', '--serial', 'TEST'])
-            diagnostic.assert_called_with('probe', ['--serial', 'TEST'])
+            self.assertEqual(diagnostic.call_args.args[0], 'probe')
+            self.assertEqual(diagnostic.call_args.args[1].serial, 'TEST')
             cli.main(['list'])
-            listing.assert_called_with([])
+            self.assertEqual(listing.call_count, 2)

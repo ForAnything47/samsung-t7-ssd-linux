@@ -93,6 +93,7 @@ def save(path, value):
 
 LOG_FIELDS = (
     "action", "complete", "identity", "commands", "before", "after",
+    "after_unlock", "identity_after", "relink_transport_success",
     "outcome", "error", "error_stage", "session_may_be_open",
     "transaction_may_be_open", "changes_may_have_occurred",
     "commit_confirmed", "relink_attempted", "reenumeration_verified",
@@ -123,11 +124,9 @@ def operation_checkpoint(state, report, out=None):
     run_id = report.setdefault("run_id", uuid.uuid4().hex)
     report.setdefault("started_at", datetime.now(timezone.utc).isoformat())
     record = {key: report[key] for key in LOG_FIELDS if key in report}
-    if "identity" in record:
-        record["identity"] = {
-            key: record["identity"][key]
-            for key in IDENTITY_FIELDS if key in record["identity"]
-        }
+    for field in ("identity", "identity_after"):
+        if field in record:
+            record[field] = {k: record[field][k] for k in IDENTITY_FIELDS if k in record[field]}
     record["schema"] = 1
     record["run_id"] = run_id
     record["started_at"] = report["started_at"]
@@ -185,7 +184,7 @@ def validate_log_display_fields(record):
                 "updated_at"):
         if key in record and not isinstance(record[key], str):
             raise errors.Stop("invalid_operation_log_fields")
-    for key in ("identity", "identity_after", "before", "after", "discovery",
+    for key in ("identity", "identity_after", "before", "after_unlock", "after", "discovery",
                 "inquiry", "diagnostic", "launch_diagnostic"):
         if key in record and not isinstance(record[key], dict):
             raise errors.Stop("invalid_operation_log_fields")
@@ -197,8 +196,10 @@ def validate_log_display_fields(record):
         raise errors.Stop("invalid_operation_log_fields")
 
 
-def read_operation_logs(info, day=None):
+def read_operation_logs(info, day=None, *, last=None):
     """Read root-owned logs for one selected SSD; never touch the SSD."""
+    if last is not None and not 1 <= last <= 100:
+        raise errors.Stop("invalid_log_limit")
     if day is not None:
         try:
             if datetime.strptime(day, "%Y-%m-%d").strftime("%Y-%m-%d") != day:
@@ -247,11 +248,13 @@ def read_operation_logs(info, day=None):
                     warnings.append({"file": name, "reason": "invalid_log_timestamp"})
                 continue
             dates.add(local_day)
-            if day is None and (selected_day is None or local_day > selected_day):
+            if last is None and day is None and (selected_day is None or local_day > selected_day):
                 selected_day = local_day
                 entries.clear()
-            if selected_day == local_day:
+            if selected_day == local_day or (last is not None and day is None):
                 entries.append(record)
+                if last and len(entries) > last:
+                    entries.remove(min(entries, key=lambda item: item["started_at"]))
         entries.sort(key=lambda value: value.get("started_at", ""), reverse=True)
         truncated = len(entries) > 100
         selected = []

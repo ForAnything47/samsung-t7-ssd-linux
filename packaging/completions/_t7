@@ -1,0 +1,29 @@
+#compdef t7
+local -a opts target mode
+opts=(--help --lang --verbose --quiet --json)
+target=(--serial --device)
+mode=(--execute --dry-run --allow-unverified-model)
+case "$words[CURRENT-1]" in
+    --lang) compadd ko en; return ;;
+    -s|--serial|-d|--device|--last|--date) return 1 ;;
+esac
+case "$words[2]" in
+    list) compadd -- $opts --serial ;;
+    info) compadd -- $opts $target ;;
+    logs) compadd -- $opts $target --date --last ;;
+    smart) compadd -- $opts $target $mode --all ;;
+    status) compadd -- $opts $target $mode --protection --save-results ;;
+    password)
+        case "$words[3]" in
+            enable|change|disable) compadd -- $opts $target $mode --save-results ;;
+            *) compadd -- enable change disable ${opts:#--json} $target $mode --save-results ;;
+        esac ;;
+    diagnostics)
+        case "$words[3]" in
+            doctor) compadd -- $opts ;;
+            probe) compadd -- $opts $target $mode --save-results ;;
+            *) compadd -- doctor probe --help ;;
+        esac ;;
+    unlock|probe|probe-default-credential|*-password) compadd -- $opts $target $mode --save-results ;;
+    *) compadd -- list info status unlock password smart logs diagnostics probe-default-credential --help --version --lang ;;
+esac
