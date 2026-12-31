@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 import dataclasses
 
-from test_single_native import INFO
+from tests.helpers.device import INFO
 
 class Tests(unittest.TestCase):
     def test_values_are_not_disclosed(self):

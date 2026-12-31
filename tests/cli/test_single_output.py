@@ -14,7 +14,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from test_single_native import INFO
+from tests.helpers.device import INFO
 
 class Tests(unittest.TestCase):
     def invoke(self,args,usage=None,**kwargs):

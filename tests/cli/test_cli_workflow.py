@@ -13,8 +13,8 @@ from unittest.mock import patch
 from t7manager import device, errors, health, inventory, paths, records, safety
 from t7manager.cli import main as cli, output, parser, selection
 from t7manager.operations import unlock
-from test_single_native import FakeHost, INFO, NEW, MountedHost
-from test_security_setup import SetupHost, UNLOCKED, DISABLED
+from tests.helpers.device import FakeHost, INFO, NEW, MountedHost
+from tests.helpers.setup import SetupHost, UNLOCKED, DISABLED
 
 SECOND = dict(NEW, serials=['SECOND'])
 TOUCH = dict(SECOND, model='PSSD T7 Touch')
